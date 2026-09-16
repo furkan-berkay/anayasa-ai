@@ -1,0 +1,326 @@
+# ORTAK ARAMA MOTORU
+#
+# Aramanin TEK dogru yeri burasi. Hem src/sor.py hem de
+# eval/ altindaki olcum betikleri bu dosyayi kullanir.
+# Boylece "olctugumuz sey" ile "kullandigimiz sey" ayni kalir.
+#
+# Yontem: MELEZ ARAMA
+#   - Anlam aramasi (embedding): kavramlari bulur, tam ifadelerde koru
+#   - Kelime aramasi (BM25)    : tam ifadeleri bulur, kavramlarda kor
+#   - Ikisini KARISTIRMIYORUZ. Anlam aramasinin ilk 4'unu oldugu gibi
+#     aliyoruz, 5. koltugu kelime aramasina ayiriyoruz.
+
+import json
+import re
+
+import numpy as np
+from rank_bm25 import BM25Okapi
+from sentence_transformers import CrossEncoder, SentenceTransformer
+
+import atif       # atif deseni: src/atif.py -- hafif, eval/puanlama.py de kullanir
+import belgeler   # belge defteri: hangi belgeler, hangi dosyalar, hangi kimlik
+
+EMBED_MODELI = "BAAI/bge-m3"
+RERANK_MODELI = "BAAI/bge-reranker-v2-m3"
+
+ANLAM_KOLTUGU = 4       # 5 sonuctan kaci anlam aramasindan gelsin
+TOPLAM_SONUC = 5
+EN_FAZLA_ATIF = 3       # bulunan maddelerin atif yaptigi en fazla kac madde eklensin
+ATIF_KAYNAK_SAYISI = 3  # atiflari SADECE ilk kac sonuctan takip et (zayif sonuclardan degil)
+SORGU_YONLENDIRME = True  # sorguda madde numarasi varsa o maddeyi dogrudan getir
+
+# YENIDEN SIRALAMA (reranking) -- varsayilan KAPALI.
+# Kazanci olculmeden acilmaz. Olcum: eval/ab_yeniden_siralama.py
+#
+# Ne yapar: anlam aramasi soruyu ve maddeyi AYRI AYRI vektore ceviriyor;
+# madde vektoru hesaplanirken soru henuz yoktu. Uzun bir maddede (Madde 19)
+# her sey tek vektore ortalaniyor, keskinlik kayboluyor. Yeniden siralama
+# soruyu ve maddeyi BIRLIKTE okuyan bir modele az sayida adayi puanlatir.
+#
+# Neden 10 aday: hiz olculdu -- 5 aday 75 ms, 10 aday 297 ms, 20 aday 1611 ms.
+# Simdiki arama toplam ~70 ms. Havuzu buyutmenin faydasi yok cunku dogru madde
+# zaten %98 oranla ilk 5'te; is bulmak degil SIRALAMAK.
+YENIDEN_SIRALAMA = False
+ADAY_SAYISI = 10
+
+def ayarlar(**degisiklikler):
+    """Aramanin o anki ayarlarini sozluk olarak dondurur.
+
+    NEDEN VAR: bir olcum dosyasi "model ne cevap verdi"yi saklar ama
+    "hangi sistem sordu"yu saklamazsa, aylar sonra o dosya karsilastirilamaz
+    hale gelir. Iki dosyanin sayilarini yan yana koymak ancak ayarlar
+    ayniysa gecerlidir. Buna PROVENANS denir: sayinin dogum kaydi.
+    Bu bir vaka uzerine eklendi -- iki eski kayit dosyasindan biri atif
+    takibi eklenmeden once uretilmisti ve fark modele mal edilmisti.
+
+    DIKKAT idi, ARTIK DEGIL: ara() bu sabitleri VARSAYILAN olarak kullanir.
+    Cagiran elle baska deger verirse bu sozluk yalan soyluyordu. Ornek:
+    eval/03 yeniden siralamayi acik calistirdiginda provenansa "kapali"
+    yaziliyordu -- yani kayit, kendisini ureten sistemi yanlis tanitiyordu.
+    Cozum: cagiran ezdigi degeri buraya da bildirir.
+
+        arama.ayarlar(yeniden_siralama=True, rerank_modeli=arama.RERANK_MODELI)
+
+    Provenansin butun amaci "bu sayiyi hangi sistem uretti" sorusuna dogru
+    cevap vermek; yaklasik dogru bir provenans, provenans degildir.
+    """
+    ayar = {
+        "belgeler": [b["belge_no"] for b in belgeler.BELGELER.values()],
+        "embed_modeli": EMBED_MODELI,
+        "toplam_sonuc": TOPLAM_SONUC,
+        "anlam_koltugu": ANLAM_KOLTUGU,
+        "en_fazla_atif": EN_FAZLA_ATIF,
+        "atif_kaynak_sayisi": ATIF_KAYNAK_SAYISI,
+        "sorgu_yonlendirme": SORGU_YONLENDIRME,
+        "yeniden_siralama": YENIDEN_SIRALAMA,
+        "aday_sayisi": ADAY_SAYISI,
+        "rerank_modeli": RERANK_MODELI if YENIDEN_SIRALAMA else None,
+    }
+    ayar.update(degisiklikler)
+    return ayar
+
+
+def kelimele(metin):
+    """Metni kelimelere boler ve kucuk harfe cevirir.
+
+    \\w+  ->  harf/rakam dizileri. Noktalama ve bosluklar atilir.
+    'Basın hürdür, sansür edilemez.' -> ['basın','hürdür','sansür','edilemez']
+    """
+    return re.findall(r"\w+", metin.lower())
+
+
+def yukle(reranker=False):
+    """Maddeleri, vektorleri, kelime indeksini ve modeli bir kez yukler.
+
+    Sonuc bir sozluk: icinde aramanin ihtiyac duydugu her sey var.
+    Bir kez cagirilir, sonra ara() defalarca kullanilir.
+
+    reranker=True -> yeniden siralama modelini de yukler. Varsayilan False
+    cunku o model 2.1 GB ve yuklenmesi 5.3 sn suruyor (olculdu); ihtiyaci
+    olmayan betikler bu bedeli odememeli.
+    """
+    # BUTUN BELGELERI SIRAYLA YUKLE.
+    # Chunk'lar ve vektorler AYNI dongude okunuyor -- kayit i, vektor satiri i
+    # olmak zorunda. Ayri dongulerde okunsa siralarin ayni kalmasi bir umuda
+    # baglanirdi; boyle yapisal olarak garanti.
+    kayitlar = []
+    vektor_parcalari = []
+    for anahtar, belge in belgeler.BELGELER.items():
+        with open(belge["chunk"], encoding="utf-8") as dosya:
+            bu_kayitlar = [json.loads(satir) for satir in dosya if satir.strip()]
+        bu_vektorler = np.load(belge["vektor"])
+        if len(bu_kayitlar) != bu_vektorler.shape[0]:
+            raise SystemExit(
+                f"HATA ({anahtar}): {len(bu_kayitlar)} chunk ama "
+                f"{bu_vektorler.shape[0]} vektor var.\n"
+                f"uv run python src/chunks.py {anahtar} && "
+                f"uv run python src/embed.py {anahtar}"
+            )
+        kayitlar.extend(bu_kayitlar)
+        vektor_parcalari.append(bu_vektorler)
+    vektorler = np.vstack(vektor_parcalari)
+
+    # Kelime aramasi icin: her maddenin kelime listesi.
+    # BM25 hangi kelimenin kac maddede gectigini kendisi sayar.
+    bm25 = BM25Okapi([kelimele(k["embed_metni"]) for k in kayitlar])
+
+    return {
+        "kayitlar": kayitlar,
+        "atif_haritasi": atif.harita_kur(kayitlar),
+        # KIMLIK -> satir numarasi. Kimlik UCLU: (belge_no, tur, madde_no).
+        # Onceden iki sozluk vardi (madde_no ile ve (tur,no) ile anahtarlanan);
+        # iki belge olunca ikisi de CARPISIR: ("madde",19) hangi kanunun 19'u?
+        "kimlik_indeksi": {belgeler.kimlik(k): i for i, k in enumerate(kayitlar)},
+        "vektorler": vektorler,
+        "bm25": bm25,
+        "model": SentenceTransformer(EMBED_MODELI, device="mps"),
+        "reranker": CrossEncoder(RERANK_MODELI, device="mps") if reranker else None,
+    }
+
+
+def ara(motor, soru, toplam=TOPLAM_SONUC, anlam_koltugu=ANLAM_KOLTUGU,
+        en_fazla_atif=EN_FAZLA_ATIF, atif_kaynak_sayisi=ATIF_KAYNAK_SAYISI,
+        yonlendir=SORGU_YONLENDIRME,
+        yeniden_sirala=YENIDEN_SIRALAMA, aday_sayisi=ADAY_SAYISI):
+    """Soruya en uygun maddeleri bulur.
+
+    Geriye bir liste dondurur; her eleman su alanlari tasir:
+        kayit         -> maddenin kendisi (metin, numara, baslik, mulga...)
+        anlam_skoru   -> embedding benzerligi (0-1 arasi)
+        kelime_skoru  -> BM25 puani (0 = hic kelime eslesmedi)
+        nereden       -> bu koltuga ne oturttu: "yonlendirme" | "anlam"
+                         | "kelime" | "atif(Madde N)"
+        rerank_skoru  -> yeniden siralama puani (kapaliysa None)
+    """
+    kayitlar = motor["kayitlar"]
+
+    # --- 1) Anlam aramasi -------------------------------------------
+    soru_vektoru = motor["model"].encode(soru, normalize_embeddings=True)
+    anlam_skoru = motor["vektorler"] @ soru_vektoru
+    anlam_sirasi = list(np.argsort(anlam_skoru)[::-1][:20])
+
+    # --- 2) Kelime aramasi ------------------------------------------
+    kelime_skoru = motor["bm25"].get_scores(kelimele(soru))
+    kelime_sirasi = list(np.argsort(kelime_skoru)[::-1][:20])
+
+    # --- 2b) YENIDEN SIRALAMA (varsa) -------------------------------
+    # Az sayida adayi, soruyla BIRLIKTE okuyan bir modele puanlatip
+    # anlam aramasinin sirasini onunla degistiriyoruz.
+    #
+    # Havuza kelime aramasinin en iyi 3'u de katiliyor. Sebep: kelime
+    # koltugu, embedding'in tam ifadeleri kacirmasi yuzunden vardi. Reranker
+    # soruyla metni birlikte okudugu icin tam ifadeyi gorup one alabilir --
+    # ama ancak aday havuzunda ise. Havuza katmadan "reranker kelime
+    # koltugunun yerini alir mi" sorusu olculemezdi.
+    rerank_skorlari = {}
+    if yeniden_sirala and motor.get("reranker") is not None:
+        havuz = list(anlam_sirasi[:aday_sayisi])
+        for i in kelime_sirasi[:3]:
+            if kelime_skoru[i] > 0 and i not in havuz:
+                havuz.append(i)
+        # DIKKAT: "metin" DEGIL "embed_metni".
+        # embed_metni, maddenin basina hiyerarsi ve basligi ekliyor:
+        #   "YARGI > ... > Madde 156 - Askeri Yargitay\n\n<madde metni>"
+        # Bu ayrim projenin kayitli kararlarindan biri ve burada da gecerli:
+        # mulga bir maddenin METNI neredeyse bos ("(Mulga: 21/1/2017-...)"),
+        # butun bilgi BASLIKTA. Ilk denemede "metin" verilmisti ve reranker
+        # dort mulga sorusunu birden 5. siraya dusurdu -- haklı olarak, cunku
+        # gordugu metinde sorunun konusu hic gecmiyordu.
+        # Ayrica adalet gerektiriyor: anlam aramasi da embed_metni goruyor.
+        puanlar = motor["reranker"].predict(
+            [(soru, kayitlar[i]["embed_metni"]) for i in havuz])
+        rerank_skorlari = {i: float(p) for i, p in zip(havuz, puanlar)}
+        # Havuz yeni sirasiyla one, havuz disindakiler eski sirasiyla arkaya.
+        anlam_sirasi = (sorted(havuz, key=lambda i: -rerank_skorlari[i])
+                        + [i for i in anlam_sirasi if i not in havuz])
+
+    # --- 3) SORGU YONLENDIRME ---------------------------------------
+    # Kullanici madde numarasini soylediyse anlam aramasinin sansina
+    # birakmak gereksiz: o maddeyi dogrudan 1. koltuga oturt.
+    #
+    # Neden gerekliydi -- olculdu: "Madde 19 ne diyor?" sorusunda 5 koltugun
+    # 2'si Gecici Madde 19 ve Gecici Madde 20'ye gidiyordu. Embedding
+    # "Madde 19" ile "Gecici Madde 19"u ayirt edemiyor cunku ikisinin de
+    # embed_metni'nde 19 var. Gold set genelinde 5 koltuk israf ediliyordu.
+    #
+    # DIKKAT: recall olculeri bu kusura KORDU -- dogru madde 1. sirada
+    # oldugu icin "madde_numarali 5/5 %100" diyorlardi. Ayri bir sayac
+    # (eval/01, BOSA GIDEN KOLTUK) gerekti.
+    istenen = atif.anilan(soru) if yonlendir else set()
+    gecici_istendi = any(t == "gecici" for _, t, _ in istenen)
+
+    yonlendirilen = []
+    # sorted: None ile metin karsilastirilamaz, o yuzden anahtarli siralama
+    for belge_no, tur, no in sorted(istenen, key=lambda x: (x[0] or "", x[1], x[2])):
+        if belge_no is not None:
+            adaylar = [(belge_no, tur, no)]
+        else:
+            # Sorgu hangi belgeyi kastettigini SOYLEMEMIS ("Madde 19").
+            # Her belgeden birini getiriyoruz. Tek belge varken bu soru hic
+            # yoktu; iki belgede bir tercih yapmak zorundayiz ve "ikisini de
+            # goster" en az varsayim yapan secim -- karar kullanicinin.
+            adaylar = [(b["belge_no"], tur, no) for b in belgeler.BELGELER.values()]
+
+        bulunanlar = [k for k in adaylar if k in motor["kimlik_indeksi"]]
+        if not bulunanlar:
+            # Sorulan madde yok. SESSIZCE gecmiyoruz -- kullanici
+            # "Madde 500" yazdiysa bunu bilmeli.
+            print(f"  ! sorguda gecen {no} numarali madde hicbir belgede bulunamadi")
+            continue
+        yonlendirilen.extend(motor["kimlik_indeksi"][k] for k in bulunanlar)
+
+    # --- 4) Koltuklari dagit ----------------------------------------
+    sonuc = []
+    alinanlar = set()
+
+    def elendi(indeks):
+        """Sorguda numara varsa ve "gecici" denmediyse gecici maddeler elenir.
+
+        "Madde 19 ne diyor?" diye soran kimse HICBIR gecici maddeyi
+        kastetmiyor -- 19'unu da 20'sini de. Gecici maddeler Anayasanin
+        gecis hukumleri; numara soruldugunda istenen esas maddedir.
+        """
+        return (bool(istenen) and not gecici_istendi
+                and kayitlar[indeks]["tur"] == "gecici")
+
+    def ekle(indeks, nereden):
+        if indeks in alinanlar or len(sonuc) >= toplam:
+            return
+        if nereden != "yonlendirme" and elendi(indeks):
+            return
+        alinanlar.add(indeks)
+        sonuc.append({
+            "kayit": kayitlar[indeks],
+            "anlam_skoru": float(anlam_skoru[indeks]),
+            "kelime_skoru": float(kelime_skoru[indeks]),
+            "nereden": nereden,
+            "rerank_skoru": rerank_skorlari.get(indeks),
+        })
+
+    # Once yonlendirme -- kullanici numarayi soylediyse tartisma yok
+    for indeks in yonlendirilen:
+        ekle(indeks, "yonlendirme")
+
+    # Sonra anlam aramasinin ilk N'i -- sirasi hic bozulmadan.
+    # Yonlendirme, anlam aramasinin KOTASINDAN yer alir: ikisi de ayni isi
+    # yapiyor (konuyla ilgili maddeyi bulmak). Kelime koltuguna dokunmuyoruz,
+    # o farkli bir is yapiyor (tam ifade yakalamak) -- yoksa yonlendirme
+    # sessizce melez aramayi bozardi.
+    # DIKKAT: burada ADAY degil KOLTUK sayiyoruz. anlam_sirasi[:N] diye sabit
+    # bir pencere kesmek yanlisti: pencereden elenen aday (gecici madde)
+    # pencereyi tuketiyor ama koltugu doldurmuyordu, kelime koltugu one
+    # kayiyordu. Kosul len(sonuc) uzerinden olmali.
+    for indeks in anlam_sirasi:
+        if len(sonuc) >= anlam_koltugu:
+            break
+        ekle(indeks, "anlam")
+
+    # Sonra kelime aramasinin en iyisi. Ama puani 0 ise verme:
+    # 0 demek "hicbir kelime eslesmedi", yani soyleyecek bir seyi yok.
+    for indeks in kelime_sirasi:
+        # elendi() kontrolu BURADA da gerekli. Yoksa aday gecici bir madde
+        # oldugunda ekle() sessizce reddediyor ama break yine calisiyor --
+        # kelime koltugu bosa gidiyordu. (Yonlendirme eklenirken cikan hata.)
+        if indeks not in alinanlar and kelime_skoru[indeks] > 0 and not elendi(indeks):
+            ekle(indeks, "kelime")
+            break
+
+    # Hala bos koltuk varsa anlam aramasindan doldur
+    for indeks in anlam_sirasi:
+        ekle(indeks, "anlam")
+
+    # ATIF TAKIBI: bulunan maddeler baska maddeye atif yapiyorsa onlari da EKLE.
+    # Bunlar koltuk almaz, listeye eklenir -- amac eksiksizlik.
+    # SADECE en guclu sonuclarin atiflari takip edilir. Zayif bir sonucun
+    # atiflarini takip etmek gurultuyu cogaltir.
+    # en_fazla_atif = 0 -> ozellik KAPALI. Guard olmadan asagidaki dongu her
+    # kaynak icin "sinir doldu" uyarisi basardi; kapatmak gurultu uretmemeli.
+    # (Bir ayarin "kapali" degeri, ozelligin sessiz kalmasi demek olmali.)
+    eklenen_atif = 0
+    for r in (list(sonuc)[:atif_kaynak_sayisi] if en_fazla_atif > 0 else []):
+        kayit = r["kayit"]
+        # Atif haritasi kimlikle anahtarli ve hedefler de kimlik -- atif
+        # BELGE ICINDE kalir (bkz. atif.harita_kur).
+        hedefler = motor["atif_haritasi"].get(belgeler.kimlik(kayit), ())
+        for hedef in sorted(hedefler):
+            if eklenen_atif >= en_fazla_atif:
+                # Sinira ulasildi ve hala eklenecek madde var.
+                # SESSIZCE atma -- soyle. Sinir sessizce isirmaya baslarsa
+                # bilgi kaybettigimizi fark etmeyiz.
+                print(f"  ! atif siniri ({en_fazla_atif}) doldu, "
+                      f"{kayit['kaynak']} -> {hedef[1]} {hedef[2]} eklenemedi")
+                break
+            indeks = motor["kimlik_indeksi"].get(hedef)
+            if indeks is None or indeks in alinanlar:
+                continue
+            alinanlar.add(indeks)
+            sonuc.append({
+                "kayit": kayitlar[indeks],
+                "anlam_skoru": float(anlam_skoru[indeks]),
+                "kelime_skoru": float(kelime_skoru[indeks]),
+                "nereden": f"atif({kayit['kaynak']})",
+                "rerank_skoru": rerank_skorlari.get(indeks),
+            })
+            eklenen_atif += 1
+
+    return sonuc
