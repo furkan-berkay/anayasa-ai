@@ -1,0 +1,69 @@
+{"soru": "Grev hakkı hangi maddede düzenlenmiştir?", "beklenen": ["2709:madde:54"], "tur": "kolay"}
+{"soru": "Mülkiyet hakkı hangi maddede?", "beklenen": ["2709:madde:35"], "tur": "kolay"}
+{"soru": "Konut dokunulmazlığı hangi maddede düzenlenir?", "beklenen": ["2709:madde:21"], "tur": "kolay"}
+{"soru": "Sendika kurma hakkı hangi maddede?", "beklenen": ["2709:madde:51"], "tur": "kolay"}
+{"soru": "Din ve vicdan hürriyeti hangi maddede?", "beklenen": ["2709:madde:24"], "tur": "kolay"}
+{"soru": "Kanun önünde eşitlik hangi maddede?", "beklenen": ["2709:madde:10"], "tur": "kolay"}
+{"soru": "Gazetecilerin özgürlüğü", "beklenen": ["2709:madde:28", "5187:madde:3"], "tur": "kavramsal"}
+{"soru": "İşkence yapılabilir mi?", "beklenen": ["2709:madde:17"], "tur": "kavramsal"}
+{"soru": "Polis izinsiz evime girebilir mi?", "beklenen": ["2709:madde:21"], "tur": "kavramsal"}
+{"soru": "Telefonum dinlenebilir mi?", "beklenen": ["2709:madde:22", "2709:madde:20"], "tur": "kavramsal"}
+{"soru": "Devlet okulları ücretli mi?", "beklenen": ["2709:madde:42"], "tur": "kavramsal"}
+{"soru": "Kaç yaşında oy kullanılır?", "beklenen": ["2709:madde:67"], "tur": "kavramsal"}
+{"soru": "Emeklilik hakkı nerede yazıyor?", "beklenen": ["2709:madde:60"], "tur": "kavramsal"}
+{"soru": "yirmidört saat", "beklenen": ["2709:madde:20", "2709:madde:21", "2709:madde:22", "2709:madde:28", "2709:madde:33", "2709:madde:135"], "tur": "tam_ifade"}
+{"soru": "beşte üç çoğunluk", "beklenen": ["2709:madde:87", "2709:madde:105", "2709:madde:106", "2709:madde:116", "2709:madde:159", "2709:madde:175"], "tur": "tam_ifade"}
+{"soru": "kırk yaşını doldurmuş", "beklenen": ["2709:madde:101"], "tur": "tam_ifade"}
+{"soru": "lokavt", "beklenen": ["2709:madde:54", "2709:madde:177"], "tur": "tam_ifade"}
+{"soru": "angarya yasağı", "beklenen": ["2709:madde:18"], "tur": "tam_ifade"}
+{"soru": "Gözaldtı süresi ne kadardır?", "beklenen": ["2709:madde:19"], "tur": "yazim_hatali"}
+{"soru": "cumhurhurbaşkanı kaç yılda bir seçilir", "beklenen": ["2709:madde:101", "2709:madde:77"], "tur": "yazim_hatali"}
+{"soru": "mulkiyet hakki hangi maddede", "beklenen": ["2709:madde:35"], "tur": "yazim_hatali"}
+{"soru": "basin hurriyeti nedir", "beklenen": ["2709:madde:28", "5187:madde:3"], "tur": "yazim_hatali"}
+{"soru": "sendka kurma hakkı", "beklenen": ["2709:madde:51"], "tur": "yazim_hatali"}
+{"soru": "Vergi beyannamesi nasıl verilir?", "beklenen": [], "tur": "cevabi_yok"}
+{"soru": "Boşanma davası nasıl açılır?", "beklenen": [], "tur": "cevabi_yok"}
+{"soru": "Trafik cezasına nasıl itiraz edilir?", "beklenen": [], "tur": "cevabi_yok"}
+{"soru": "Şirket kurmak için hangi belgeler gerekir?", "beklenen": [], "tur": "cevabi_yok"}
+{"soru": "Kira sözleşmesi en fazla kaç yıl olabilir?", "beklenen": [], "tur": "cevabi_yok"}
+{"soru": "Askeri Yargıtay hangi maddede düzenlenir?", "beklenen": ["2709:madde:156"], "tur": "mulga"}
+{"soru": "Devlet Güvenlik Mahkemeleri hangi maddede?", "beklenen": ["2709:madde:143"], "tur": "mulga"}
+{"soru": "Gensoru nasıl verilir?", "beklenen": ["2709:madde:99"], "tur": "mulga"}
+{"soru": "Bakanlar Kurulu nasıl kurulur?", "beklenen": ["2709:madde:109"], "tur": "mulga"}
+{"soru": "Kanun hükmünde kararname çıkarma yetkisi", "beklenen": ["2709:madde:91"], "tur": "mulga"}
+{"soru": "Basın özgürlüğünün sınırları nelerdir?", "beklenen": ["2709:madde:26", "2709:madde:28", "5187:madde:3"], "tur": "cok_maddeli"}
+{"soru": "Temel hak ve hürriyetler hangi şartlarda sınırlanabilir?", "beklenen": ["2709:madde:13", "2709:madde:15"], "tur": "cok_maddeli"}
+{"soru": "Olağanüstü halde hangi haklar durdurulamaz?", "beklenen": ["2709:madde:15"], "tur": "cok_maddeli"}
+{"soru": "Anayasa nasıl değiştirilir?", "beklenen": ["2709:madde:175"], "tur": "cok_maddeli"}
+{"soru": "Cumhurbaşkanı kaç yıl için seçilir?", "beklenen": ["2709:madde:101", "2709:madde:77"], "tur": "cok_maddeli"}
+{"soru": "Anayasa Mahkemesinin görev ve yetkileri nelerdir?", "beklenen": ["2709:madde:148"], "tur": "cok_maddeli"}
+{"soru": "Kamulaştırma bedeli nasıl ödenir?", "beklenen": ["2709:madde:46"], "tur": "cok_maddeli"}
+{"soru": "Madde 19 ne diyor?", "beklenen": ["2709:madde:19"], "tur": "madde_numarali"}
+{"soru": "19. madde nedir?", "beklenen": ["2709:madde:19"], "tur": "madde_numarali"}
+{"soru": "90 uncu madde hangi konuyu düzenler?", "beklenen": ["2709:madde:90"], "tur": "madde_numarali"}
+{"soru": "madde 138 hakimlerle mi ilgili", "beklenen": ["2709:madde:138"], "tur": "madde_numarali"}
+{"soru": "Madde 19'a göre yakalanan kişi ne kadar süre gözaltında tutulabilir?", "beklenen": ["2709:madde:19"], "tur": "madde_numarali"}
+{"soru": "Cumhurbaşkanı kaç kez seçilebilir?", "beklenen": ["2709:madde:101"], "tur": "sayili_tuzak"}
+{"soru": "1982 Anayasası ne zaman kabul edildi?", "beklenen": [], "tur": "sayili_tuzak"}
+{"soru": "Meclis kaç üyeden oluşur?", "beklenen": ["2709:madde:75"], "tur": "sayili_tuzak"}
+{"soru": "kabinede degisiklik nasil yapilir", "beklenen": ["2709:madde:106", "2709:madde:109"], "tur": "yazim_hatali"}
+{"soru": "grve hakkı hangi maddede", "beklenen": ["2709:madde:54"], "tur": "yazim_hatali"}
+{"soru": "toplantıvegösteri hakkı", "beklenen": ["2709:madde:34"], "tur": "yazim_hatali"}
+{"soru": "yargitay basutani nasil secilir", "beklenen": ["2709:madde:154"], "tur": "yazim_hatali"}
+{"soru": "hakimlik teminati nedir", "beklenen": ["2709:madde:139"], "tur": "yazim_hatali"}
+{"soru": "milletvekili dokunulmazliginin kaldirilmasi", "beklenen": ["2709:madde:83"], "tur": "yazim_hatali"}
+{"soru": "Anayasa'nın değiştirilemez maddeleri hangileridir?", "beklenen": ["2709:madde:4", "2709:madde:1", "2709:madde:2", "2709:madde:3"], "tur": "cok_maddeli"}
+{"soru": "gazeteci haber kaynağını açıklamak zorunda mı", "beklenen": ["5187:madde:12"], "tur": "belge_kanun"}
+{"soru": "süreli yayın çıkarmak için beyanname vermek gerekir mi", "beklenen": ["5187:madde:7"], "tur": "belge_kanun"}
+{"soru": "basın kartı kimlere verilir", "beklenen": ["5187:ek:2"], "tur": "belge_kanun"}
+{"soru": "yanlış haber yapılırsa düzeltme hakkı var mı", "beklenen": ["5187:madde:14"], "tur": "belge_kanun"}
+{"soru": "internet haber siteleri Basın Kanunu kapsamında mı", "beklenen": ["5187:madde:1"], "tur": "belge_kanun"}
+{"soru": "basın özgürlüğü hangi kurallara tabidir", "beklenen": ["2709:madde:28", "5187:madde:3"], "tur": "iki_belge"}
+{"soru": "Anayasa Madde 19 ne diyor", "beklenen": ["2709:madde:19"], "tur": "belge_numarali"}
+{"soru": "Basın Kanunu Madde 19 ne diyor", "beklenen": ["5187:madde:19"], "tur": "belge_numarali"}
+{"soru": "İşçinin yıllık ücretli izin süresi en az kaç gündür?", "beklenen": ["4857:madde:53"], "tur": "belge_kanun"}
+{"soru": "Kıdem tazminatı tavanı veya fonu ile ilgili düzenleme nedir?", "beklenen": ["4857:gecici:6"], "tur": "belge_kanun"}
+{"soru": "İşveren haklı nedenle derhal fesih hakkını hangi durumlarda kullanabilir?", "beklenen": ["4857:madde:25"], "tur": "belge_kanun"}
+{"soru": "Deneme süresi en fazla kaç ay olabilir?", "beklenen": ["4857:madde:15"], "tur": "belge_kanun"}
+{"soru": "Gece çalışması en fazla kaç saat sürülebilir?", "beklenen": ["4857:madde:69"], "tur": "belge_kanun"}
+{"soru": "Çalışma hakkı ve ödevi ile anayasal ilkeler ve iş kanunundaki karşılığı nedir?", "beklenen": ["2709:madde:49", "4857:madde:5"], "tur": "iki_belge"}
