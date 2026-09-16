@@ -1,0 +1,25 @@
+[project]
+name = "anayasa-ai"
+version = "0.1.0"
+description = "Türk mevzuatı üzerinde kaynak gösteren ve kendi cevabını denetleyen soru-cevap sistemi (RAG)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { file = "LICENSE" }
+
+dependencies = [
+    # Arama
+    "sentence-transformers>=6.0",   # BAAI/bge-m3 embedding + CrossEncoder
+    "torch>=2.14",                  # Apple Silicon'da MPS
+    "numpy>=2.5",                   # vektor deposu: .npy, vector DB yok (bkz. README)
+    "rank-bm25>=0.2.2",             # kelime aramasi, saf Python
+    # Cevap
+    "openai>=3.8",                  # OpenAI-uyumlu her servis (bulut veya lokal)
+    "python-dotenv>=1.2",           # .env
+    # Veri hazirlama
+    "pymupdf>=1.28",                # PDF: yazi tipi/punto bilgisi veriyor
+    # Arayuz
+    "streamlit>=1.63",
+]
+
+[tool.uv]
+# Python 3.13/3.14'te PyTorch wheel'i yok; surum araligi bilerek dar.

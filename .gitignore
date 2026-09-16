@@ -1,0 +1,27 @@
+# ---- SIRLAR: asla paylasilmaz -------------------------------------------
+.env
+*.key
+
+# ---- Python ortami ------------------------------------------------------
+.venv/
+__pycache__/
+*.pyc
+
+# ---- Ogrenme kayitlari: lokal kalir -------------------------------------
+# Bu projenin gelisim gunlugu, karar defteri ve sozlugu kisisel calisma
+# notlari. Depoda calisan sistem var; anlatim README'de.
+docs/
+arsiv/
+
+# ---- Editor / arac ayarlari (makineye ozel) -----------------------------
+.idea/
+.vscode/
+.claude/
+.agents/
+.DS_Store
+
+# ---- Olcum ciktilari ----------------------------------------------------
+# Her kosu yeni bir dosya uretir. Depoda yalnizca README'deki sayilari
+# ureten kosu duruyor; gerisi lokal.
+eval/cevaplar_*.jsonl
+!eval/cevaplar_gpt-5.6-luna_20260912-1700.jsonl
