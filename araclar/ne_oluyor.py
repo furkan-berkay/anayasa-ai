@@ -20,6 +20,7 @@ sys.path.insert(0, "src")   # arama.py src/ klasorunde; Python oraya da baksin
 import arama                # atif haritasi ve kelimele() icin
 import atif                 # atif deseni (src/atif.py)
 import belgeler             # belge defteri (src/belgeler.py)
+import cevap                # cevap katmani (src/cevap.py) -- talimat ve mesaj
 
 load_dotenv()   # .env dosyasini oku -- adres/model/anahtar ORADAN gelir
 
@@ -138,22 +139,26 @@ else:
 
 # --- d) Atif takibi ---------------------------------------------------
 harita = atif.harita_kur(kayitlar)
-madde_indeksi = {k["madde_no"]: i for i, k in enumerate(kayitlar) if k["tur"] == "madde"}
+# KIMLIK UCLU. Burada {madde_no: i} vardi; harita ise (belge_no, tur, no) ile
+# anahtarli. Arama hicbir zaman tutmuyordu ve arac "yonlendirme cikmadi" diyordu
+# -- gercek sistem ayni soruda uc madde ekliyorken. 16 Eylul'de bulundu.
+kimlik_indeksi = {belgeler.kimlik(k): i for i, k in enumerate(kayitlar)}
 print("\n  d) ATIF TAKIBI: ilk 3 sonucun metninde baska maddeye yonlendirme var mi?")
 eklenen = 0
 for idx, _ in secilen[:3]:
     k = kayitlar[idx]
-    for hedef in sorted(harita.get((k["tur"], k["madde_no"]), ())):
+    for hedef in sorted(harita.get(belgeler.kimlik(k), ())):
         if eklenen >= 3:
             break
-        j = madde_indeksi.get(hedef)
+        hedef_adi = belgeler.anilan_adi(hedef)
+        j = kimlik_indeksi.get(hedef)
         if j is None or j in alinan:
-            print(f"       {k['kaynak']} -> Madde {hedef}   (zaten listede, atlandi)")
+            print(f"       {k['kaynak']} -> {hedef_adi}   (zaten listede, atlandi)")
             continue
         alinan.add(j)
         secilen.append((j, f"atif({k['kaynak']})"))
         eklenen += 1
-        print(f"       {k['kaynak']} -> Madde {hedef}   EKLENDI")
+        print(f"       {k['kaynak']} -> {hedef_adi}   EKLENDI")
 if eklenen == 0:
     print("       (bu soruda eklenecek yonlendirme cikmadi)")
 
@@ -165,29 +170,21 @@ print(f"\n  ARAMA BURADA BITTI. {len(kaynaklar)} madde secildi.")
 
 # ---------------------------------------------------------------------
 basli(8, "Secilen maddeler, okunabilir tek bir metne cevriliyor  (cevap.py -> kullanici_mesaji)")
-bloklar = []
-for n, k in enumerate(kaynaklar, 1):
-    blok = f"[Kaynak {n} | {k['kaynak']} | {k['madde_basligi'] or 'başlıksız'}]\n{k['metin']}"
-    bloklar.append(blok)
+# Metni BIZ kurmuyoruz; urunun kurdugu fonksiyonu cagiriyoruz. Burada kendi
+# kopyasi vardi ve eskimisti (mulga isareti ve atif sebebi yoktu) -- yani bu
+# arac, sisteme gitmeyeni gosteriyordu.
+sonuclar = [{"kayit": kayitlar[idx], "nereden": nereden} for idx, nereden in secilen]
+kullanici_mesaji = cevap.kullanici_mesaji(sonuclar, soru)
+for n, blok in enumerate(kullanici_mesaji.split("\n\n")[1:-1], 1):
     print(f"  Blok {n}: {len(blok):>5} karakter  ->  {blok[:58]}...")
-kullanici_mesaji = (
-    "--- İLGİLİ ANAYASA MADDELERİ ---\n\n"
-    + "\n\n".join(bloklar)
-    + f"\n\n--- SORU ---\n{soru}"
-)
-print(f"\n  5 blok birlestirildi -> {len(kullanici_mesaji)} karakterlik tek metin")
+print(f"\n  {len(sonuclar)} blok birlestirildi -> {len(kullanici_mesaji)} karakterlik tek metin")
 print(f"  Kose parantezli etiketleri BIZ yaziyoruz; yapay zeka tahmin etmiyor.")
 
 # ---------------------------------------------------------------------
-SISTEM_TALIMATI = """Sen Türkiye Cumhuriyeti Anayasası üzerinde çalışan bir araştırma asistanısın.
-
-KURALLAR:
-1. SADECE aşağıda verilen madde metinlerini kullan. Kendi bilgini KULLANMA.
-2. Verilen metinlerde cevap yoksa aynen şunu yaz:
-   "Anayasa metninde bu konuda hüküm bulamadım."
-3. Her iddian için kaynağını "Madde N" biçiminde belirt.
-4. Madde metninden alıntı yapacaksan tırnak içinde ver.
-5. Türkçe, kısa ve net ol."""
+# Talimatin DORDUNCU kopyasi buradaydi ve eskimisti: 5 kurali vardi, mulga
+# kurali ve belge adi kurali yoktu. Bu aracin tek isi sisteme gideni OLDUGU
+# GIBI gostermek; kendi kopyasini gostermesi, hicbir sey gostermemesinden kotu.
+SISTEM_TALIMATI = cevap.SISTEM_TALIMATI
 
 basli(9, "Yapay zekaya giden metnin TAMAMI  (cevap.py -> sor)")
 print("  ┌─ system mesaji: 'nasil davran' " + "─" * 39)
