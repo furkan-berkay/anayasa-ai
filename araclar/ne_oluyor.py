@@ -45,8 +45,8 @@ for anahtar, belge in belgeler.BELGELER.items():
     n = sum(1 for k in kayitlar if k["belge_no"] == belge["belge_no"])
     print(f"  {belge['belge_adi']:<32} {n:>4} madde   ({belge['chunk']})")
 print(f"  {'TOPLAM':<32} {len(kayitlar):>4} madde")
-print(f"\n  17. satirin dosyadaki HAM hali:")
-print(f"    {ham_satirlar[16][:190]}...")
+print(f"\n  17. satirin dosyadaki HAM hali (JSONL: her satir bir madde):")
+print(f"    {json.dumps(kayitlar[16], ensure_ascii=False)[:190]}...")
 print(f"\n  Python'a cevrildikten sonra icindeki alanlar:")
 for alan, deger in kayitlar[16].items():
     if alan in ("embed_metni", "metin"):
@@ -56,8 +56,11 @@ print(f"\n  DIKKAT: PDF'e hic dokunulmuyor. Bu dosyayi biz onceden urettik.")
 
 # ---------------------------------------------------------------------
 basli(3, "Sayilar dosyadan okunuyor  (arama.py -> yukle)")
-vektorler = np.load("data/processed/embeddings.npy")
-print(f"  Dosya : data/processed/embeddings.npy")
+# Chunk'lar hangi sirayla okunduysa vektorler de AYNI sirayla birlestirilmeli;
+# satir i ile vektor i eslesmesi buna bagli (bkz. arama.yukle).
+vektorler = np.vstack([np.load(b["vektor"]) for b in belgeler.BELGELER.values()])
+for b in belgeler.BELGELER.values():
+    print(f"  Dosya : {b['vektor']}")
 print(f"  Sekil : {vektorler.shape}  ->  {vektorler.shape[0]} satir, her satirda {vektorler.shape[1]} sayi")
 print(f"\n  17. maddenin sayilarindan ilk 8'i:")
 print(f"    {np.round(vektorler[16][:8], 4)}")
@@ -92,7 +95,7 @@ print(f"  numpy'nin tek satirda hesapladigi        : {float(vektorler[i] @ soru_
 print(f"  -> AYNI SEY. '@' isareti sadece bu dongunun kisayolu.")
 
 # ---------------------------------------------------------------------
-basli(6, "198 maddenin HEPSI icin ayni hesap  (arama.py -> ara)")
+basli(6, f"{len(kayitlar)} maddenin HEPSI icin ayni hesap  (arama.py -> ara)")
 skorlar = vektorler @ soru_vektoru
 print(f"  skorlar = vektorler @ soru_vektoru")
 print(f"  Tek satirda {vektorler.shape[0]} x {vektorler.shape[1]} = {vektorler.size:,} carpma yapildi.")
@@ -161,7 +164,7 @@ kaynaklar = [kayitlar[idx] for idx, _ in secilen]
 print(f"\n  ARAMA BURADA BITTI. {len(kaynaklar)} madde secildi.")
 
 # ---------------------------------------------------------------------
-basli(8, "Secilen maddeler, okunabilir tek bir metne cevriliyor  (sor.py -> kaynak_bloklari)")
+basli(8, "Secilen maddeler, okunabilir tek bir metne cevriliyor  (cevap.py -> kullanici_mesaji)")
 bloklar = []
 for n, k in enumerate(kaynaklar, 1):
     blok = f"[Kaynak {n} | {k['kaynak']} | {k['madde_basligi'] or 'başlıksız'}]\n{k['metin']}"
@@ -186,7 +189,7 @@ KURALLAR:
 4. Madde metninden alıntı yapacaksan tırnak içinde ver.
 5. Türkçe, kısa ve net ol."""
 
-basli(9, "Yapay zekaya giden metnin TAMAMI  (sor.py -> llm.chat.completions.create)")
+basli(9, "Yapay zekaya giden metnin TAMAMI  (cevap.py -> sor)")
 print("  ┌─ system mesaji: 'nasil davran' " + "─" * 39)
 for s in SISTEM_TALIMATI.splitlines():
     print("  │ " + s[:72])
@@ -201,7 +204,7 @@ print("  └" + "─" * 72)
 print("\n  BU KADAR. Yapay zeka Anayasa'yi bilmiyor; sadece bu metni okuyor.")
 
 # ---------------------------------------------------------------------
-basli(10, "Gonderiliyor, cevap geliyor  (sor.py -> llm.chat.completions.create)")
+basli(10, "Gonderiliyor, cevap geliyor  (cevap.py -> sor)")
 # Adres, model ve anahtar KODA YAZILMAZ; .env dosyasindan gelir.
 # sor.py da ayni dosyadan okuyor -- ikisi ayrisamaz.
 ADRES = os.environ["LLM_ADRES"]
@@ -226,7 +229,7 @@ for s in cevap.splitlines():
     print("  " + s[:74])
 
 # ---------------------------------------------------------------------
-basli(11, "Program cevabi denetliyor  (sor.py -> anilan_madde_numaralari)")
+basli(11, "Program cevabi denetliyor  (atif.py -> anilan)")
 DESEN_ONDE = re.compile(r"(Geçici\s+)?[Mm]adde\s*['’`]?\s*(\d+)\b(?![/.]\d)")
 DESEN_ARKADA = re.compile(r"(\d+)\s*(?:nci|ncı|inci|ıncı|uncu|üncü)\s*(?:maddesi|madde)", re.I)
 
