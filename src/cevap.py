@@ -31,17 +31,32 @@ import hashlib
 import inspect
 import os
 
+import belgeler   # belge defteri: talimat, kapsamini oradan ogrenir
+
 from dotenv import load_dotenv
 from openai import OpenAI
 
 load_dotenv()
 
-SISTEM_TALIMATI = """Sen Türkiye Cumhuriyeti Anayasası üzerinde çalışan bir araştırma asistanısın.
+# TALIMAT DEFTERDEN URETILIYOR, ELLE YAZILMIYOR.
+# Sebep 16 Eylul'de test ederken goruldu: sistem uc belgeyle calisiyordu ama
+# talimat hala "Sen Anayasa asistanisin" diyordu ve modele Is Kanunu maddeleri
+# veriliyordu. "Kedi beslemek hangi maddede?" sorusuna gelen sekiz kaynagin
+# hicbiri Anayasa degilken cevap "Anayasa metninde bulamadim" oldu.
+# Veri uc belgeye cikti, kimlik ucluye cikti, olcum uc belgeye cikti -- ama
+# metin sabiti tek belgede kaldi. Hicbir test, hicbir olcu bunu goremedi;
+# bir metin sabiti derleyiciye gorunmez.
+# Dorduncu belge eklenince bu cumle kendiliginde guncellenir.
+_BELGE_ADLARI = ", ".join(b["belge_adi"] for b in belgeler.BELGELER.values())
+
+SISTEM_TALIMATI = f"""Sen Türk mevzuatı üzerinde çalışan bir araştırma asistanısın.
+
+Elindeki belgeler: {_BELGE_ADLARI}.
 
 KURALLAR:
 1. SADECE aşağıda verilen madde metinlerini kullan. Kendi bilgini KULLANMA.
 2. Verilen metinlerde cevap yoksa aynen şunu yaz:
-   "Anayasa metninde bu konuda hüküm bulamadım."
+   "Verilen metinlerde bu konuda hüküm bulamadım."
 3. Her iddian için kaynağını BELGE ADIYLA belirt: "Anayasa Madde 28",
    "Basın Kanunu Madde 3", "Basın Kanunu Ek Madde 1" gibi. Sadece
    "Madde 3" YAZMA — birden fazla belge var, hangisi olduğu belirsiz kalır.
@@ -78,7 +93,13 @@ def kaynak_bicimi_izi():
     (Ayni fikir Streamlit'in onbelleginde de var: bir fonksiyonun onbellek
     kimligi, o fonksiyonun kaynak kodundan uretilir.)
     """
-    kod = inspect.getsource(kullanici_mesaji)
+    try:
+        kod = inspect.getsource(kullanici_mesaji)
+    except OSError:
+        # Fonksiyon bir dosyada degilse (terminale yapistirilmis, ya da calisma
+        # aninda uretilmis) kaynak kodu okunamaz. Provenans ATILMAZ: "bilmiyorum"
+        # yazilir. Sessizce dogru bir iz uydurmak, izin kendisinden kotudur.
+        return "kaynak-okunamadi"
     return hashlib.md5(kod.encode("utf-8")).hexdigest()[:12]
 
 
@@ -157,7 +178,7 @@ def kullanici_mesaji(sonuclar, soru):
         etiket += f" | {kayit['madde_basligi'] or 'başlıksız'}"
         bloklar.append(f"[{etiket}]\n{kayit['metin']}")
 
-    return ("--- İLGİLİ ANAYASA MADDELERİ ---\n\n"
+    return ("--- İLGİLİ MEVZUAT MADDELERİ ---\n\n"
             + "\n\n".join(bloklar)
             + f"\n\n--- SORU ---\n{soru}")
 

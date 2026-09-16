@@ -83,7 +83,7 @@ KAYITLAR = [
         "tur": "cevabi_yok",
         "beklenen": [],
         "gonderilen": [kimlik_metni("2709", "madde", 1)],
-        "cevap": "Anayasa metninde bu konuda hüküm bulamadım.",
+        "cevap": "Verilen metinlerde bu konuda hüküm bulamadım.",
         "model": "sahte-model",
         "arama": {"embed_modeli": "sahte"},
         "cevap_ayari": cevap.ayarlar(),
