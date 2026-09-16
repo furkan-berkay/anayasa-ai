@@ -136,14 +136,25 @@ başlıkta geçiyor.
 
 | Ölçü | Sonuç |
 |---|---|
-| Doğru atıf | **60/62 · %97** |
+| Doğru atıf | **61/62 · %98** |
 | **Uydurma (kaynaksız) atıf** | **0/69** |
 | "Bilmiyorum" dürüstlüğü | 6/6 |
 | Mülga uyarısı | 5/5 |
-| Belge adı yazılmamış | 2/69 — ikisi de *belirsiz soru* |
+| Belge adı yazılmamış | 3/69 — ikisi *belirsiz soru*, biri gezici |
+| Aktarılmış atıf | 3/69 — kaynak metninde geçen ama gönderilmemiş madde |
 
-Son satır bir kusur değil: `"Madde 19 ne diyor?"` sorusunda 19. madde üç belgede
-de var ve soru hangisini kastettiğini söylemiyor. Bkz. **Bilinen sınırlar**.
+`"Madde 19 ne diyor?"` sorusunda 19. madde üç belgede de var ve soru hangisini
+kastettiğini söylemiyor. Bkz. **Bilinen sınırlar**.
+
+**Ölçüm notu — tek koşu yeterli değil.** `gpt-5.6-luna` `temperature=0`
+ayarını kabul etmiyor, yani her koşuda biraz farklı yazıyor. Aynı talimatla iki
+farklı gün koşulduğunda doğru atıf 60/62 ve 61/62, aktarılmış atıf 0/69 ve 1/69
+çıktı. Küçük farklar **gürültü**; sabit kalan sayı anlamlı — uydurma atıf üç
+bağımsız koşuda da **0/69**.
+
+Uydurma ile aktarılmış atıfı ayrı saymak bunun için: tek sayıya bakılsaydı
+"doğrulanamayan atıf 0'dan 3'e çıktı" diye okunurdu. Oysa üçü de modelin,
+eline verilen bir metindeki göndermeyi doğru aktarması.
 
 Her ölçüm kaydı kendi **provenansını** taşır — hangi model, hangi arama ayarları,
 hangi sistem talimatı, hangi gold set. İki koşunun sayılarını yan yana koymak
