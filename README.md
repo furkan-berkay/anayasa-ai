@@ -3,16 +3,16 @@
 Türk mevzuatı üzerinde çalışan, **kaynak gösteren ve kendi cevabını denetleyen**
 bir soru-cevap sistemi (RAG).
 
-Soruyu yazarsın; sistem 379 madde arasından en uygun olanları bulur, bir dil
+Soruyu yazarsın; sistem 1.410 madde arasından en uygun olanları bulur, bir dil
 modeline verir, gelen cevapta anılan **her madde numarasını tek tek doğrular**
 ve kullanılan maddelerin tam metnini gösterir.
 
 Belgeler: **Türkiye Cumhuriyeti Anayasası** (2709) · **Basın Kanunu** (5187) ·
-**İş Kanunu** (4857).
+**İş Kanunu** (4857) · **Türk Medeni Kanunu** (4721).
 
 > **English summary.** A source-grounded question answering system (RAG) over
 > Turkish legislation: the Constitution, the Press Law and the Labour Law
-> (379 articles). Hybrid retrieval (dense embeddings + BM25, with a reserved
+> and the Civil Code (1,410 articles). Hybrid retrieval (dense embeddings + BM25, with a reserved
 > seat for lexical matches), query routing for explicit article references, and
 > citation following. Every claim the model makes is checked by the program, not
 > trusted: cited article numbers are resolved against the sources that were
@@ -109,7 +109,7 @@ uv run python src/embed.py  hepsi     # madde -> vektor
 ```
 
 **Chunk = madde.** Overlap yok. Madde hem anlam hem atıf birimi olduğu için
-doğal sınır orası; 379 maddenin hiçbiri bölünmedi (medyan 488 karakter, en
+doğal sınır orası; 1.410 maddenin hiçbiri bölünmedi (medyan 303 karakter, en
 uzunu 7.513; modelin penceresi 8.192 token).
 
 **Embedding'e giden metin ≠ gösterilen metin.** Vektör hesaplanırken maddenin
@@ -121,32 +121,35 @@ başlıkta geçiyor.
 
 ## Ölçülmüş sonuçlar
 
-69 soruluk gold set (`eval/gold.jsonl`), 3 belge, 379 madde.
+79 soruluk gold set (`eval/gold.jsonl`), 4 belge, 1.410 madde.
 
 **Arama** — bedava ve anlık, `uv run python eval/arama_puani.py`
 
 | Ölçü | Sonuç |
 |---|---|
-| Doğru madde ilk 5'te | **62/63 · %98** |
-| Doğru madde ilk 3'te | 58/63 · %92 |
-| Doğru madde 1. sırada | 51/63 · %81 |
-| Sıra puanı (MRR) | 0.875 |
+| Doğru madde ilk 5'te | **70/73 · %96** |
+| Doğru madde ilk 3'te | 66/73 · %90 |
+| Doğru madde 1. sırada | 58/73 · %79 |
+| Sıra puanı (MRR) | 0.857 |
+| Bağlam: ortalama karakter | 4.342 (en fazla 13.094) |
 
 **Cevap** — `uv run python eval/cevap_puani.py` (~4 sent, ~4 dk)
 
 | Ölçü | Sonuç |
 |---|---|
-| Doğru atıf | **61/62 · %98** |
-| **Uydurma (kaynaksız) atıf** | **0/69** |
+| Doğru atıf | **68/70 · %97** |
+| **Uydurma (kaynaksız) atıf** | **0/79** |
 | "Bilmiyorum" dürüstlüğü | 6/6 |
 | Mülga uyarısı | 5/5 |
-| Belge adı yazılmamış | 3/69 — ikisi *belirsiz soru*, biri gezici |
-| Aktarılmış atıf | 3/69 — kaynak metninde geçen ama gönderilmemiş madde |
+| Belge adı yazılmamış | 4/79 — hepsi *belirsiz soru* |
+| Aktarılmış atıf | 2/79 — kaynak metninde geçen ama gönderilmemiş madde |
 
-`"Madde 19 ne diyor?"` sorusunda 19. madde üç belgede de var ve soru hangisini
-kastettiğini söylemiyor. Bkz. **Bilinen sınırlar**.
+Model `gpt-6.1-terra`, 79 soru 344 sn, 140.166 giden / 11.909 gelen token.
 
-**Ölçüm notu — tek koşu yeterli değil.** `gpt-5.6-luna` `temperature=0`
+`"Madde 19 ne diyor?"` sorusunda 19. madde **dört belgede de** var ve soru
+hangisini kastettiğini söylemiyor. Bkz. **Bilinen sınırlar**.
+
+**Ölçüm notu — tek koşu yeterli değil.** Kullanılan modeller `temperature=0`
 ayarını kabul etmiyor, yani her koşuda biraz farklı yazıyor. Aynı talimatla iki
 farklı gün koşulduğunda doğru atıf 60/62 ve 61/62, aktarılmış atıf 0/69 ve 1/69
 çıktı. Küçük farklar **gürültü**; sabit kalan sayı anlamlı — uydurma atıf üç
@@ -243,8 +246,13 @@ uv run python src/chunks.py <anahtar>
 uv run python src/embed.py hepsi
 ```
 
-Üçüncü kanun (İş Kanunu, 137 madde) bu yolla eklendi ve mevcut soruların
-hiçbirinde gerileme yaratmadı — artış tam olarak yeni soru sayısı kadar oldu.
+Hiyerarşi seviyeleri de defterden gelir. Anayasa ve İş Kanunu iki seviyelidir
+(KISIM, BÖLÜM); Medeni Kanun dört (KİTAP, KISIM, BÖLÜM, AYIRIM). Beşinci bir
+seviyeli belge gelirse kod değil defter değişir.
+
+Üçüncü kanun (İş Kanunu, 137 madde) hiç gerileme yaratmadı. **Dördüncü
+(Medeni Kanun, 1.031 madde) yarattı:** ilk-5 oranı %98'den %96'ya düştü, iki
+Anayasa sorusu kayboldu. Ölçüldü, kabul edildi ve aşağıya yazıldı.
 
 ---
 
@@ -252,20 +260,38 @@ hiçbirinde gerileme yaratmadı — artış tam olarak yeni soru sayısı kadar 
 
 Dürüst olmak gerekirse, sistemin şu an yapamadıkları:
 
-1. **Belge belirsizliği.** `"Madde 19 ne diyor?"` — üç belgede de 19. madde var.
-   Sistem hepsinden birer tane getiriyor; kullanıcıya *"hangisini kastettiniz?"*
-   diye sormuyor. Ölçümde 2/69 soruda görünüyor.
-2. **Norm hiyerarşisi kullanılmıyor.** `belgeler.py`'de `ustunluk` alanı var
+1. **Belge belirsizliği — ve büyüyor.** `"Madde 19 ne diyor?"` — **dört belgede
+   de** 19. madde var. Sistem hepsinden birer tane getiriyor; kullanıcıya
+   *"hangisini kastettiniz?"* diye sormuyor. Ölçümde 2/69 → **4/79** soruya
+   çıktı. Belge sayısıyla doğru orantılı büyüyen tek açık.
+2. **Belge filtresi yok.** *"Sadece Medeni Kanun'da ara"* denemiyor. Dördüncü
+   kanun eklenince bunun bedeli ilk kez ölçüldü: iki Anayasa sorusu
+   (`"kırk yaşını doldurmuş"`, `"kabinede değişiklik"`) Medeni Kanun
+   maddelerinin altında kaldı. Koltuk sayısını 5'ten 7'ye çıkarmak denendi —
+   bağlam %44 büyüdü, iki sorudan sadece biri kurtuldu. Yanlış çözüm.
+3. **Norm hiyerarşisi kullanılmıyor.** `belgeler.py`'de `ustunluk` alanı var
    (Anayasa 1, kanunlar 2) ama hiçbir kod onu okumuyor. *"Kanun Anayasa'ya
    aykırı olamaz"* kuralı sisteme girmedi.
-3. **Zaman boyutu yok.** *"2015'te bu madde ne diyordu?"* sorulamıyor.
+4. **Zaman boyutu yok.** *"2015'te bu madde ne diyordu?"* sorulamıyor.
    `degisiklik_notlari` alanı dolu ama kullanılmıyor.
-4. **Atıf sınırı (3) giderek daha sık doluyor.** İş Kanunu maddeleri birbirine
+5. **Atıf sınırı (3) giderek daha sık doluyor.** İş Kanunu maddeleri birbirine
    yoğun atıf yapıyor. Sınır sessizce kesmiyor, uyarı basıyor — ama arayüzde
    o uyarı terminale gidiyor, kullanıcı görmüyor.
-5. **Atıf takibi bedelini zor karşılıyor.** Soru başına +892 karakter bağlam
+6. **Atıf takibi bedelini zor karşılıyor.** Soru başına +892 karakter bağlam
    maliyetiyle 115 doğrulanabilirlik açığından 10'unu kapatıyor (%6 isabet) ve
    hiçbir soruyu kurtarmıyor. Ölçülmüş bir açık karar.
+
+---
+
+## Bu bir hukuk danışmanlığı aracı değildir
+
+Öğrenme amaçlı bir RAG projesidir. Metinler `mevzuat.gov.tr`'den alınmıştır ama
+**güncel olduğu garanti edilmez**; mevzuat değişir, bu depodaki PDF'ler
+değişmez. Sistem yürürlükten kaldırılmış maddeleri işaretler, fakat bunu
+yalnızca PDF'in kendi ibarelerine bakarak yapar.
+
+Boşanma, nafaka, velayet, iş sözleşmesi gibi konularda buradaki çıktıya
+dayanarak karar vermeyin. Hukuki bir sorunuz varsa avukata danışın.
 
 ---
 
