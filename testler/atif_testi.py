@@ -116,6 +116,25 @@ kontrol("gecici madde turu okunur",
         atif.anilan("Geçici Madde 7 hükmü uygulanır."),
         {(None, "gecici", 7)})
 
+# 7 ARALIK VAKASI -- kesme isaretli sira eki.
+# Model, kaynak metni sadakatle aktarirken kanunun kendi dilini kullaniyor:
+#   "Dogum ve gebelikte bu sure, 74'uncu maddedeki surenin bitiminde baslar."
+# MADDE_ARKADA deseni kesme isaretini tanimiyordu ve atif kontrolu bu atfi
+# SESSIZCE atliyordu. Arayuzde goruldu, olcum setinde HIC gecmiyordu --
+# yani bu kontrol olmadan kusur geri gelse kimse fark etmezdi.
+kontrol("kesme isaretli sira eki okunur",
+        atif.anilan("Bu süre, 74'üncü maddedeki sürenin bitiminde başlar."),
+        {(None, "madde", 74)})
+
+kontrol("kivrik kesme isareti de okunur",
+        atif.anilan("İş Kanunu\u2019nun 25\u2019inci maddesi uygulanir."),
+        {("4857", "madde", 25)})
+
+# Kesme isareti eklenirken tarih korumasi bozulmamali.
+kontrol("tarih hala madde numarasi sayilmiyor",
+        atif.anilan("Bu madde 21/1/2017 tarihinde kaldırılmıştır."),
+        set())
+
 print()
 print("GERCEK REGRESYON VAKASI  --  Is Kanunu Madde 10")
 

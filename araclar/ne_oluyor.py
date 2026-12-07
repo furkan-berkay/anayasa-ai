@@ -2,17 +2,13 @@
 # sor.py ile AYNI isi yapar, sadece her adimda durup
 # icerideki degerleri ekrana basar.
 #
-# Kullanim:  uv run python src/ne_oluyor.py "grev hakkı var mı"
+# Kullanim:  uv run python araclar/ne_oluyor.py "grev hakkı var mı"
 
 import json
 import re
 import sys
 
-import os
-
 import numpy as np
-from dotenv import load_dotenv
-from openai import OpenAI
 from rank_bm25 import BM25Okapi
 from sentence_transformers import SentenceTransformer
 
@@ -22,7 +18,8 @@ import atif                 # atif deseni (src/atif.py)
 import belgeler             # belge defteri (src/belgeler.py)
 import cevap                # cevap katmani (src/cevap.py) -- talimat ve mesaj
 
-load_dotenv()   # .env dosyasini oku -- adres/model/anahtar ORADAN gelir
+# .env'i src/cevap.py okuyor (load_dotenv orada) -- burada ikinci kez
+# okumaya gerek yok; cevap.istemci() cagrildiginda hazir olur.
 
 soru = " ".join(sys.argv[1:]).strip() or "grev hakkı var mı"
 G = 76
@@ -33,7 +30,7 @@ def basli(no, baslik):
 
 # ---------------------------------------------------------------------
 basli(1, "Yazdigin metin programin icine giriyor")
-print(f"  sor.py satir 77-79")
+print(f"  sor.py -> soru = sys.argv")
 print(f"  soru = {soru!r}")
 print(f"  Su an bu sadece HARFLER. Bilgisayar anlamini bilmiyor.")
 
@@ -69,6 +66,26 @@ print(f"  ...boyle {vektorler.shape[1]} tane.")
 print(f"\n  Bu dosyada HIC YAZI YOK. Hangi satirin hangi maddeye ait oldugunu")
 print(f"  sadece SIRA belirliyor:")
 print(f"    vektorler[16]  <->  kayitlar[16] = {kayitlar[16]['kaynak']}")
+
+# ---------------------------------------------------------------------
+# 7 ARALIK: bu durak YOKTU. Gercek sistem soruyu vektore cevirmeden ONCE
+# yazimini duzeltiyor; bu arac duzeltmiyordu. Yazim hatali bir soruda arac
+# gercek sistemden BASKA bir hikaye anlatiyordu -- Eylul'de bu dosyada
+# bulunan bes kusurun aynisi: arac gercek modulu cagirmak yerine kendi
+# kopyasini isletiyor ve kopya sessizce eskiyor.
+basli("3b", "Sorunun yazimi duzeltiliyor  (arama.py -> yazimi_duzelt)")
+dagarcik = {k for kayit in kayitlar for k in arama.kelimele(kayit["embed_metni"])}
+print(f"  Sozluk: belgelerde gecen {len(dagarcik):,} farkli kelime.")
+print(f"  Kural : dagarcikta OLMAYAN kelime, en yakinina cevrilir --")
+print(f"          ama ancak ILK HARF tutuyorsa (yoksa 'evime' -> 'cevirme' olur).")
+duzeltilmis = arama.yazimi_duzelt(soru, dagarcik) if arama.YAZIM_DUZELTME else soru
+if duzeltilmis != soru:
+    print(f"\n  {soru!r}")
+    print(f"  -> {duzeltilmis!r}")
+    print(f"\n  BUNDAN SONRAKI HER ADIM duzeltilmis soruyu kullanir.")
+else:
+    print(f"\n  Bu soruda degisiklik yok: butun kelimeler zaten taninmis.")
+soru = duzeltilmis
 
 # ---------------------------------------------------------------------
 basli(4, "Soru da ayni araca verilip sayiya cevriliyor  (arama.py -> ara)")
@@ -143,12 +160,18 @@ harita = atif.harita_kur(kayitlar)
 # anahtarli. Arama hicbir zaman tutmuyordu ve arac "yonlendirme cikmadi" diyordu
 # -- gercek sistem ayni soruda uc madde ekliyorken. 16 Eylul'de bulundu.
 kimlik_indeksi = {belgeler.kimlik(k): i for i, k in enumerate(kayitlar)}
-print("\n  d) ATIF TAKIBI: ilk 3 sonucun metninde baska maddeye yonlendirme var mi?")
+print(f"\n  d) ATIF TAKIBI: ilk {arama.ATIF_KAYNAK_SAYISI} sonucun metninde"
+      f" baska maddeye yonlendirme var mi? (en fazla {arama.EN_FAZLA_ATIF} eklenir)")
 eklenen = 0
-for idx, _ in secilen[:3]:
+for idx, _ in secilen[:arama.ATIF_KAYNAK_SAYISI]:
     k = kayitlar[idx]
     for hedef in sorted(harita.get(belgeler.kimlik(k), ())):
-        if eklenen >= 3:
+        if eklenen >= arama.EN_FAZLA_ATIF:
+            # Sabit 3 yaziliydi; ayar degisse arac yalan soylerdi.
+            # Ve dusen maddeyi SOYLEMIYORDU -- aracin isi tam olarak
+            # "ne oluyor" demek; sessizce dusurmek onun isine aykiri.
+            print(f"       {k['kaynak']} -> {belgeler.anilan_adi(hedef)}"
+                  f"   SINIR DOLDU ({arama.EN_FAZLA_ATIF}), EKLENEMEDI")
             break
         hedef_adi = belgeler.anilan_adi(hedef)
         j = kimlik_indeksi.get(hedef)
@@ -203,12 +226,12 @@ print("\n  BU KADAR. Yapay zeka Anayasa'yi bilmiyor; sadece bu metni okuyor.")
 # ---------------------------------------------------------------------
 basli(10, "Gonderiliyor, cevap geliyor  (cevap.py -> sor)")
 # Adres, model ve anahtar KODA YAZILMAZ; .env dosyasindan gelir.
-# sor.py da ayni dosyadan okuyor -- ikisi ayrisamaz.
-ADRES = os.environ["LLM_ADRES"]
-LLM_MODELI = os.environ["LLM_MODEL"]
-ANAHTAR = os.environ["LLM_ANAHTAR"]
+# Burada .env'i KENDI okuyan uc satir vardi (os.environ[...] x3) ve kendi
+# OpenAI istemcisini kuruyordu. src/cevap.py zaten bu isin tek sahibi --
+# ikinci bir kopya zaman icinde sessizce ayrisir. Bu dosyada tam olarak
+# bu yasandi: sistem talimatinin DORDUNCU kopyasi burada eskimisti.
+llm, ADRES, LLM_MODELI = cevap.istemci()
 print(f"  Baglanilan: {LLM_MODELI} @ {ADRES}")
-llm = OpenAI(base_url=ADRES, api_key=ANAHTAR, timeout=600.0)
 yanit = llm.chat.completions.create(
     model=LLM_MODELI,
     temperature=0,

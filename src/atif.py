@@ -123,8 +123,17 @@ _BELGE = "|".join(re.escape(ad) for ad in belgeler.AD_NO)
 _EK_SON = r"(?:['’´`]?[a-zçğıöşü]{0,6})?"   # 'nin, nın, 'nun, nun...
 MADDE_ONDE = re.compile(
     rf"(?:({_BELGE}){_EK_SON}\s+)?(Geçici\s+|Ek\s+)?[Mm]adde\s*['’`]?\s*(\d+)\b(?![/.]\d)")
+# KESME ISARETI: "74'uncu madde" ile "74 uncu madde" ayni seydir.
+# Modelin yazdigi bicimde kesme isareti COK OLAGAN cunku model, kaynak
+# metni sadakatle aktarirken kanunun kendi dilini kullaniyor:
+#   "Dogum ve gebelikte bu sure, 74'uncu maddedeki surenin bitiminde baslar."
+# Bu desen kesme isaretini gormedigi icin atif kontrolu o atfi SESSIZCE
+# atliyordu. Yanlis renkli bir rozetten daha ciddi: rozet yanlissa gorursun,
+# atif hic gorunmezse gormezsin.
+# MADDE_ONDE zaten kesme isaretini taniyordu ("Madde '19"); burada eksikti.
 MADDE_ARKADA = re.compile(
-    rf"(?:({_BELGE}){_EK_SON}\s+)?(\d+)\s*(?:nci|ncı|inci|ıncı|uncu|üncü)\s*(?:maddesi|madde)", re.I)
+    rf"(?:({_BELGE}){_EK_SON}\s+)?(\d+)\s*['’´`]?\s*"
+    rf"(?:nci|ncı|inci|ıncı|uncu|üncü)\s*(?:maddesi|madde)", re.I)
 # Noktali yazim: "3. maddesi", "1, 2 ve 3. maddelerinin"
 # MADDE_NOKTALI = re.compile(rf"(?:({_BELGE}){_EK_SON}\s+)?((?:\d+\s*(?:,|ve)?\s*)+)\.\s*madde", re.I)
 

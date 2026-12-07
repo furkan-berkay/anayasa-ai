@@ -125,6 +125,9 @@ print(cevap_metni)
 
 # --- YENI 2) Atif kontrolu -------------------------------------------
 anilanlar = atif.anilan(cevap_metni)
+# ara() atif sinirina takilip dusurdugu maddeleri buraya yazar.
+# Terminalde print ciktisi zaten gorunuyor; bu kume rozet/etiket ayrimi icin.
+dusen_kumesi = {d["hedef"] for d in arama.DUSEN_ATIFLAR}
 kaynak_sozlugu = {belgeler.kimlik(k): k for k in kaynaklar}
 kaynak_kumesi = set(kaynak_sozlugu)
 
@@ -157,6 +160,12 @@ for anilan in sorted(anilanlar, key=lambda x: (x[0] or "", x[1], x[2])):
         adlar = ", ".join(kaynak_sozlugu[k]["kaynak"] for k in eslesenler)
         print(f"  [BELİRSİZ]      {ad:<30} hangi belge? -> {adlar}")
         dogrulananlar.extend(kaynak_sozlugu[k] for k in eslesenler)
+    elif belgeler.dusende_var_mi(anilan, dusen_kumesi):
+        # KIRMIZI DEGIL. Madde kaynaklarda yok ama sebebi modelin uydurmasi
+        # degil: atif siniri onu dusurdu, yani eksiklik BIZDE. Arayuzde bu
+        # ayrim 7 Aralik'ta yapildi; burada yapilmasaydi iki on yuz sessizce
+        # ayrilirdi.
+        print(f"  [SINIR DOLDU]   {ad:<30} gönderilemedi, denetlenemedi")
     else:
         print(f"  [DOĞRULANAMADI] {ad:<30} kaynaklar arasında YOK")
 

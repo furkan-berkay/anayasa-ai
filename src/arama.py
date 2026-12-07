@@ -10,6 +10,7 @@
 #   - Ikisini KARISTIRMIYORUZ. Anlam aramasinin ilk 4'unu oldugu gibi
 #     aliyoruz, 5. koltugu kelime aramasina ayiriyoruz.
 
+import difflib
 import json
 import re
 
@@ -43,6 +44,83 @@ SORGU_YONLENDIRME = True  # sorguda madde numarasi varsa o maddeyi dogrudan geti
 YENIDEN_SIRALAMA = False
 ADAY_SAYISI = 10
 
+# YAZIM DUZELTME -- varsayilan KAPALI, kazanci olculmeden acilmaz.
+#
+# NEDEN 7 ARALIK'TA GERI GELDI: Eylul'de "yapilmadi, bilincli karar" denmisti,
+# gerekce "11 yazim hatali sorudan 10'u zaten calisiyor, hedef 1 soru"ydu.
+# O gerekce curudu. Ayni soru, iki yazim:
+#   "boanma davsinda velayet kime veirlir"   -> dogru madde HIC gelmiyor
+#   "bosanma davasinda velayet kime verilir" -> 1. sirada
+# Gold set'teki yazim hatali sorularin her birinde TEK hata var; gercek
+# kullanici bir cumlede uc hata yapiyor. Kullanici bunu Eylul'de zaten
+# soylemisti: "gold set'in sorularini biz yazdik".
+#
+# NEDEN KORPUS DAGARCIGI YETIYOR (Eylul'deki itirazin siniri):
+# Eylul'de "korpustan uretilen sozlukle duzeltilemez" denmisti ve bu
+# "gozalti" ornegi icin DOGRU -- o kelime Anayasa'da hic gecmiyor.
+# Ama tersi de dogru: "boanma" dagarcikta yok, "bosanma" VAR. Yani dagarcik
+# bedava bir sozluk; sadece kendi kelimelerini duzeltebiliyor. Sinirli ama
+# bedavaya sinirli.
+YAZIM_DUZELTME = True   # OLCULDU: bulunan 73 -> 76, 1. sira 60 -> 65
+YAZIM_BENZERLIK = 0.80  # bu oranin altinda benzeyen kelimeye dokunma
+YAZIM_EN_KISA = 5       # kisa kelimelerde "yakin" cok fazla sey olur
+YAZIM_ONEK = 1          # ilk kac harf TUTMAK ZORUNDA -- asagida anlatiliyor
+
+# ATIF SINIRININ DUSURDUGU MADDELER -- son ara() cagrisina ait.
+#
+# NEDEN VAR: sinir doldugunda asagida bir print() basiliyordu. Streamlit
+# arayuzunde o print HICBIR YERE gitmiyor (olculdu: sunucu kutugunde dize
+# hic gecmiyor). Sonuc: kullanici "Madde 74 kaynaklarda YOK" diye KIRMIZI
+# bir rozet goruyor ve modelin uydurdugunu saniyor -- oysa maddeyi BIZ
+# dusurduk. Modeli haksiz suclayan bir arayuz, olcum aletindeki dort hatanin
+# aynisini yapiyor demektir (bkz. "uydurma atif" -> "dogrulanamayan atif").
+#
+# NEDEN DONUS DEGERI DEGIL: ara() ucuncu bir deger dondurseydi onu cagiran
+# yedi dosyanin hepsi degisirdi. Cagiran kosudan SONRA buraya bakar.
+#
+# shortcut: tek kullanicilik -- iki arama ayni anda calisirsa listeler
+# karisir; cok kullanicili bir arayuze gecilirse donus degerine tasinmali.
+DUSEN_ATIFLAR = []
+
+def yazimi_duzelt(soru, dagarcik):
+    """Belgelerde HIC gecmeyen kelimeleri, dagarciktaki en yakin kelimeyle degistirir.
+
+    Ikisi de sart:
+      - kelime dagarcikta YOKSA dokunulur. Varsa zaten dogru yazilmistir;
+        ona dokunmak calisan sorgulari bozar.
+      - benzerlik esigin ustundeyse degistirilir. Altindaysa "bu kelimeyi
+        tanimiyorum ama neye benzettigimden de emin degilim" demektir;
+        tahmin etmek, bilmemekten kotudur.
+
+    Noktalama ve buyuk harf KORUNUR: sadece eslesen kelimeler degisir.
+    Sebep: ara() sorguyu yonlendirme icin de okuyor ("Madde 19 ne diyor?").
+    Sorguyu kelimelerine ayirip yeniden kurmak o okumayi bozardi.
+    """
+    def kelimeyi_degistir(eslesme):
+        kelime = eslesme.group(0)
+        kucuk = kelime.lower()
+        if kucuk.isdigit() or len(kucuk) < YAZIM_EN_KISA or kucuk in dagarcik:
+            return kelime
+        yakin = difflib.get_close_matches(kucuk, dagarcik, n=1,
+                                          cutoff=YAZIM_BENZERLIK)
+        # ONEK KURALI -- bu olmadan duzeltici zarar veriyordu.
+        # Sadece benzerlik esigiyle calistirildiginda 85 sorunun 39'unu
+        # degistirdi ve degisimlerin cogu sacmaydi:
+        #   evime -> cevirme      nelerdir -> elverir     basin -> rasin
+        # Sebep: hukuk metninde gecmeyen GUNLUK kelimeler de "tanimsiz"
+        # sayiliyor ve bir hukuk terimine ceviriliyor.
+        # Kural: yazim hatasi kelimenin BASINI nadiren bozar.
+        #   boanma -> bosanma     nafka -> nafaka      sendka -> sendika
+        # Yukaridaki uc zararli ornegin ucunde de ilk harf tutmuyor.
+        # Olculdu (85 soru): onek kurali olmadan 4 kazanc / 2 zarar,
+        # onek kurali ile 4 kazanc / 1 zarar ve 1. sira 63 -> 65.
+        if not yakin or yakin[0][:YAZIM_ONEK] != kucuk[:YAZIM_ONEK]:
+            return kelime
+        return yakin[0]
+
+    return re.sub(r"\w+", kelimeyi_degistir, soru)
+
+
 def ayarlar(**degisiklikler):
     """Aramanin o anki ayarlarini sozluk olarak dondurur.
 
@@ -72,6 +150,8 @@ def ayarlar(**degisiklikler):
         "en_fazla_atif": EN_FAZLA_ATIF,
         "atif_kaynak_sayisi": ATIF_KAYNAK_SAYISI,
         "sorgu_yonlendirme": SORGU_YONLENDIRME,
+        "yazim_duzeltme": YAZIM_DUZELTME,
+        "yazim_benzerlik": YAZIM_BENZERLIK if YAZIM_DUZELTME else None,
         "yeniden_siralama": YENIDEN_SIRALAMA,
         "aday_sayisi": ADAY_SAYISI,
         "rerank_modeli": RERANK_MODELI if YENIDEN_SIRALAMA else None,
@@ -122,10 +202,14 @@ def yukle(reranker=False):
 
     # Kelime aramasi icin: her maddenin kelime listesi.
     # BM25 hangi kelimenin kac maddede gectigini kendisi sayar.
-    bm25 = BM25Okapi([kelimele(k["embed_metni"]) for k in kayitlar])
+    madde_kelimeleri = [kelimele(k["embed_metni"]) for k in kayitlar]
+    bm25 = BM25Okapi(madde_kelimeleri)
 
     return {
         "kayitlar": kayitlar,
+        # Yazim duzeltmenin sozlugu. BM25'in gordugu kelimelerin AYNISI --
+        # iki ayri dagarcik olsaydi sessizce ayrilirlardi.
+        "kelime_dagarcigi": {k for liste in madde_kelimeleri for k in liste},
         "atif_haritasi": atif.harita_kur(kayitlar),
         # KIMLIK -> satir numarasi. Kimlik UCLU: (belge_no, tur, madde_no).
         # Onceden iki sozluk vardi (madde_no ile ve (tur,no) ile anahtarlanan);
@@ -141,7 +225,8 @@ def yukle(reranker=False):
 def ara(motor, soru, toplam=TOPLAM_SONUC, anlam_koltugu=ANLAM_KOLTUGU,
         en_fazla_atif=EN_FAZLA_ATIF, atif_kaynak_sayisi=ATIF_KAYNAK_SAYISI,
         yonlendir=SORGU_YONLENDIRME,
-        yeniden_sirala=YENIDEN_SIRALAMA, aday_sayisi=ADAY_SAYISI):
+        yeniden_sirala=YENIDEN_SIRALAMA, aday_sayisi=ADAY_SAYISI,
+        yazim_duzelt=YAZIM_DUZELTME):
     """Soruya en uygun maddeleri bulur.
 
     Geriye bir liste dondurur; her eleman su alanlari tasir:
@@ -153,6 +238,13 @@ def ara(motor, soru, toplam=TOPLAM_SONUC, anlam_koltugu=ANLAM_KOLTUGU,
         rerank_skoru  -> yeniden siralama puani (kapaliysa None)
     """
     kayitlar = motor["kayitlar"]
+    DUSEN_ATIFLAR.clear()   # bu kosuya ait; onceki kosununki sizmasin
+
+    # Yazim duzeltme EN BASTA: duzeltilmis sorgu hem anlam aramasina, hem
+    # kelime aramasina, hem yonlendirmeye gitsin. Tek yerde duzeltilirse
+    # ucu farkli sorular gormus olurdu.
+    if yazim_duzelt:
+        soru = yazimi_duzelt(soru, motor["kelime_dagarcigi"])
 
     # --- 1) Anlam aramasi -------------------------------------------
     soru_vektoru = motor["model"].encode(soru, normalize_embeddings=True)
@@ -301,14 +393,28 @@ def ara(motor, soru, toplam=TOPLAM_SONUC, anlam_koltugu=ANLAM_KOLTUGU,
         kayit = r["kayit"]
         # Atif haritasi kimlikle anahtarli ve hedefler de kimlik -- atif
         # BELGE ICINDE kalir (bkz. atif.harita_kur).
-        hedefler = motor["atif_haritasi"].get(belgeler.kimlik(kayit), ())
-        for hedef in sorted(hedefler):
+        hedef_listesi = sorted(motor["atif_haritasi"].get(belgeler.kimlik(kayit), ()))
+        for sira, hedef in enumerate(hedef_listesi):
             if eklenen_atif >= en_fazla_atif:
                 # Sinira ulasildi ve hala eklenecek madde var.
                 # SESSIZCE atma -- soyle. Sinir sessizce isirmaya baslarsa
                 # bilgi kaybettigimizi fark etmeyiz.
-                print(f"  ! atif siniri ({en_fazla_atif}) doldu, "
-                      f"{kayit['kaynak']} -> {hedef[1]} {hedef[2]} eklenemedi")
+                #
+                # KALAN HEDEFLERIN HEPSI kaydedilir, sadece ilki degil.
+                # Ilk surumde burada tek hedef yazilip break ediliyordu ve
+                # arayuzde goruldu: Is Kanunu Madde 25'in hem 21 hem 74
+                # numarali hedefi dusuyor, ama yalniz 21 raporlaniyordu.
+                # Model cevapta 74'u aninca kullaniciya KIRMIZI "kaynaklarda
+                # YOK" rozeti cikiyordu -- duzeltmek icin yola ciktigimiz
+                # haksiz suclamanin ta kendisi.
+                # Zaten listede olan hedef DUSMEMISTIR; onu sayma.
+                for kalan in hedef_listesi[sira:]:
+                    k_indeks = motor["kimlik_indeksi"].get(kalan)
+                    if k_indeks is None or k_indeks in alinanlar:
+                        continue
+                    DUSEN_ATIFLAR.append({"kaynak": kayit["kaynak"], "hedef": kalan})
+                    print(f"  ! atif siniri ({en_fazla_atif}) doldu, "
+                          f"{kayit['kaynak']} -> {kalan[1]} {kalan[2]} eklenemedi")
                 break
             indeks = motor["kimlik_indeksi"].get(hedef)
             if indeks is None or indeks in alinanlar:
