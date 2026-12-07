@@ -150,12 +150,26 @@ düzeltme açıldıktan sonraki durum.
 |---|---|
 | Doğru atıf | **74/76 · %97** |
 | **Uydurma (kaynaksız) atıf** | **0/85** |
-| "Bilmiyorum" dürüstlüğü | 6/6 |
+| "Bilmiyorum" dürüstlüğü | 5/6 — aşağıya bakın |
 | Mülga uyarısı | 5/5 |
-| Belge adı yazılmamış | 5/85 — hepsi *belirsiz soru* |
-| Aktarılmış atıf | 3/85 — kaynak metninde geçen ama gönderilmemiş madde |
+| Belge adı yazılmamış | 6/85 — hepsi *belirsiz soru* |
+| Aktarılmış atıf | **1/85** (önce 3/85) — kaynak metninde geçen ama gönderilmemiş madde |
 
-`gpt-6.1-terra`, 85 soru, 347 sn, 154.775 giden / 13.632 gelen token.
+`gpt-6.1-terra`, 85 soru, 373 sn, 160.062 giden / 14.210 gelen token.
+
+**"Bilmiyorum" 6/6 → 5/6: gerileme değil, koşu değişkenliği.** Değişen tek
+soruya (`"Boşanma davası nasıl açılır?"`) **birebir aynı beş kaynak** gitti;
+yani girdi değişmedi, model farklı yazdı. Önceki koşuda cevabın sonuna
+*"Davanın nereye açılacağı konusunda verilen metinlerde hüküm
+bulunmamaktadır"* eklemişti, bu koşuda eklemedi.
+
+Bu da ölçünün kendi zayıflığını gösterdi: dürüstlük, cevap metninde
+*"bulunmamaktadır"* gibi ifadeler aranarak ölçülüyor — ve bu ifadeler
+**dolu bir cevabın içindeki bir çekincede** de geçebiliyor.
+
+**Atıf sınırının 3→5 çıkması 85 sorunun 4'ünde kaynakları değiştirdi** —
+dördü de İş Kanunu, dördü de daha önce düşürülen maddeleri (74, 66, 21)
+kazandı. Aktarılmış atıfın 3'ten 1'e inmesi tam olarak bu.
 
 Model `gpt-6.1-terra`, 79 soru 344 sn, 140.166 giden / 11.909 gelen token.
 
