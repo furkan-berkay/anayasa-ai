@@ -4,7 +4,10 @@ import cevap
 import atif
 import belgeler
 
-st.title("Anayasa Asistanı")
+# Baslik tek belge doneminden kalmaydi ("Anayasa Asistani") ve dort belge
+# yuklenirken yanlis bir soz veriyordu. Belge adlari defterden okunuyor:
+# yeni belge eklenince burasi kendiliginden dogru kalir.
+st.title("Mevzuat Asistanı")
 
 
 @st.cache_resource
@@ -35,12 +38,18 @@ def cevap_uret(_llm, model_adi, mesaj):
             yanit.usage.prompt_tokens, yanit.usage.completion_tokens)
 
 motor = motoru_yukle()
-st.caption(f"{len(motor['kayitlar'])} madde yuklu")
+st.caption(f"{len(motor['kayitlar'])} madde · "
+           + " · ".join(belgeler.kisa_adlar()))
 
 soru = st.text_input("Sorunuz:")
 
 if soru:
     sonuclar = arama.ara(motor, soru)
+
+    # ara(), atif sinirina takilip dusurdugu maddeleri DUSEN_ATIFLAR'a yazar.
+    # Ayni bilgi print() ile de basiliyor ama Streamlit o ciktiyi yutuyor --
+    # yani arayuzde "sinir sessizce isirmasin" ilkesi hic calismiyordu.
+    dusenler = list(arama.DUSEN_ATIFLAR)
 
     # MULGA UYARISINI PROGRAM BASAR -- kimsenin iyi niyetine birakilmaz.
     # Cevabin USTUNDE duruyor: kullanici cevabi okumadan once gormeli.
@@ -51,6 +60,16 @@ if soru:
             "artık geçerli değildir.\n\n"
             + "\n".join(f"- {k['kaynak']} — {k['madde_basligi']}" for k in mulgalar),
             icon=":material/warning:",
+        )
+
+    if dusenler:
+        st.info(
+            "**Atıf sınırı doldu.** Aşağıdaki maddeler, gönderilen "
+            "kaynakların metninde anıldığı hâlde yapay zekâya "
+            "**gönderilemedi** — cevapta anılırlarsa denetlenemezler.\n\n"
+            + "\n".join(f"- {d['kaynak']} → {belgeler.anilan_adi(d['hedef'])}"
+                         for d in dusenler),
+            icon=":material/info:",
         )
 
     # DIKKAT: bu degiskenin adi "cevap" OLAMAZ -- src/cevap.py o adla import
@@ -71,6 +90,7 @@ if soru:
         # Mimari karar 5: "Prompt = niyet, kod = kontrol."
         anilanlar = atif.anilan(cevap_metni)
         kaynak_kumesi = {belgeler.kimlik(s["kayit"]) for s in sonuclar}
+        dusen_kumesi = {d["hedef"] for d in dusenler}
 
         with st.container(border=True):
             st.markdown("**Atıf kontrolü** — cevapta anılan her madde numarası denetlendi")
@@ -90,6 +110,15 @@ if soru:
                     st.badge(f"{ad} — hangi belge olduğu belirsiz, "
                              f"{len(eslesenler)} kaynak uyuyor",
                              color="orange", icon=":material/help:")
+                elif belgeler.dusende_var_mi(anilan, dusen_kumesi):
+                    # KIRMIZI DEGIL. Madde kaynaklarda yok ama bunun sebebi
+                    # modelin uydurmasi DEGIL: atif siniri onu dusurdu, yani
+                    # eksiklik BIZDE. Ikisini ayni renkle gostermek modeli
+                    # haksiz suclamak olur -- projedeki "uydurma atif" ->
+                    # "dogrulanamayan atif" ayriminin aynisi.
+                    st.badge(f"{ad} — atıf sınırı nedeniyle gönderilmedi, "
+                             f"denetlenemedi",
+                             color="orange", icon=":material/info:")
                 else:
                     st.badge(f"{ad} — kaynaklarda YOK",
                              color="red", icon=":material/error:")

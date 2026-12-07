@@ -183,6 +183,57 @@ def golgelenenler(yol):
 for yol in sorted(glob.glob("src/*.py") + glob.glob("eval/*.py") + glob.glob("testler/*.py")):
     kontrol(f"{yol}", golgelenenler(yol), [])
 
+
+# --- DUSEN ATIF YUKLEMI -------------------------------------------------
+# src/arayuz.py (turuncu/kirmizi rozet) ve src/sor.py ([SINIR DOLDU] /
+# [DOGRULANAMADI]) ayni yuklemi kullaniyor. Yanlis olursa iki on yuz birden
+# modeli HAKSIZ sucluyor ya da gercek bir uydurmayi aklıyor.
+# BELGE AYRIMI SART: dusurulen "Is Kanunu Madde 74" iken cevapta
+# "Anayasa Madde 74" anilmissa bu BASKA bir maddedir, aklanmamali.
+DUSENLER = {("4857", "madde", 74), ("4857", "madde", 21)}
+
+kontrol("dusen: ayni belge ayni numara -> evet",
+        belgeler.dusende_var_mi(("4857", "madde", 74), DUSENLER), True)
+kontrol("dusen: belge adi yazilmamis -> evet",
+        belgeler.dusende_var_mi((None, "madde", 74), DUSENLER), True)
+kontrol("dusen: BASKA belgenin ayni numarasi -> hayir",
+        belgeler.dusende_var_mi(("2709", "madde", 74), DUSENLER), False)
+kontrol("dusen: listede olmayan numara -> hayir",
+        belgeler.dusende_var_mi(("4857", "madde", 99), DUSENLER), False)
+kontrol("dusen: tur farkli (gecici) -> hayir",
+        belgeler.dusende_var_mi(("4857", "gecici", 74), DUSENLER), False)
+
+# --- YAZIM DUZELTME ------------------------------------------------------
+# NEDEN BURADA: duzeltici "tanimadigim kelimeyi en yakinina cevir" diye
+# calisiyor. Yanlis ayarlanirsa CALISAN sorgulari bozar -- 7 Aralik'ta
+# olculdu: onek kurali olmadan "evime" -> "cevirme" oluyordu ve 1. sirada
+# bulunan bir soru tamamen kayboluyordu. Bu dort kontrol o davranisi
+# dondurup birakiyor.
+#
+# import arama ~2,2 sn suruyor (numpy + sentence-transformers). Bu dosyanin
+# geri kalani aninda; bedeli bilerek odeniyor cunku korudugu sey degerli.
+import arama                       # noqa: E402
+
+DAGARCIK = {"bosanma", "davasinda", "verilir", "nafaka", "mulkiyet",
+            "madde", "hangi", "teminat", "cevirme", "bosanmada"}
+
+kontrol("yazim: bilinmeyen kelime duzeltilir",
+        arama.yazimi_duzelt("nafka odemek", DAGARCIK).split()[0], "nafaka")
+
+kontrol("yazim: dagarcikta OLAN kelimeye dokunulmaz",
+        arama.yazimi_duzelt("hangi madde", DAGARCIK), "hangi madde")
+
+# ONEK KURALI: "evime" dagarcikta yok ve "cevirme"ye yeterince benziyor,
+# ama ilk harfi tutmuyor -> dokunulmamali. Bu kural olmadan 7 Aralik'ta
+# "Polis izinsiz evime girebilir mi?" sorusu 1. siradan kayba gecmisti.
+kontrol("yazim: ilk harf tutmuyorsa duzeltilmez",
+        arama.yazimi_duzelt("evime", DAGARCIK), "evime")
+
+# Noktalama ve buyuk harf korunmali: ara() sorguyu yonlendirme icin de
+# okuyor ("Madde 19 ne diyor?"). Sorguyu parcalayip yeniden kurmak onu bozar.
+kontrol("yazim: noktalama ve rakam korunur",
+        arama.yazimi_duzelt("Madde 19 hangi?", DAGARCIK), "Madde 19 hangi?")
+
 print()
 print(f"SONUC: {gecen} gecti, {kalan} kaldi")
 sys.exit(1 if kalan else 0)

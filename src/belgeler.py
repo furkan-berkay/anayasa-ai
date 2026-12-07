@@ -175,8 +175,23 @@ def kimlik_metni(kmlk):
 
 
 def metinden_kimlik(metin):
-    """'2709:madde:19' -> ('2709', 'madde', 19)"""
-    belge_no, tur, no = metin.split(":")
+    """'2709:madde:19' -> ('2709', 'madde', 19)
+
+    IKILI KIMLIK ESKI BICIM. Tek belge doneminde kayitlar 'madde:19' diye
+    yaziliyordu; belge_no yoktu cunku tek belge vardi. O dosyalar hala
+    duruyor (eval/cevaplar_*.jsonl, 7-12 Eylul). Burasi onlarda
+    ValueError ile cokuyordu -- ciplak yigin dokumu, ne oldugu belirsiz.
+    Hata mesaji, okuyana NE YAPACAGINI soylemeli.
+    """
+    parcalar = metin.split(":")
+    if len(parcalar) != 3:
+        raise ValueError(
+            f"Kimlik uclu olmali (belge_no:tur:no), gelen: {metin!r}.\n"
+            f"Iki parcali kimlik ESKI bicimdir -- tek belge doneminden "
+            f"(7-12 Eylul) kalan kayit dosyalari boyledir.\n"
+            f"O dosyalar goc ettirilmedi; 'madde:19' = '2709:madde:19' "
+            f"(hepsi Anayasa donemi, kanitlandi).")
+    belge_no, tur, no = parcalar
     return (belge_no, tur, int(no))
 
 
@@ -206,6 +221,30 @@ def anilan_adi(anilan):
         return ad
     kisa = next(b["kisa_ad"] for b in BELGELER.values() if b["belge_no"] == belge_no)
     return f"{kisa} {ad}"
+
+
+def dusende_var_mi(anilan, dusenler):
+    """Cevapta anilan bir referans, atif siniri yuzunden DUSURULEN madde mi?
+
+    anilan   : (belge_no|None, tur, no)
+    dusenler : {(belge_no, tur, no), ...}  -- arama.DUSEN_ATIFLAR hedefleri
+
+    NEDEN BURADA: ayni yuklem hem src/arayuz.py'de (turuncu/kirmizi rozet)
+    hem src/sor.py'de (terminal ciktisi) lazim. Iki kopya yazilsaydi
+    SESSIZCE ayrilirlardi -- bu projede tam olarak bu iki kez yasandi
+    (madde deseninin uc kopyasi, sistem talimatinin dort kopyasi).
+
+    NEDEN cozumle()'ye EKLENMEDI: cozumle()'nin dort durumu olcum katmaninin
+    da sozlesmesi (eval/puanlama.py). Oraya besinci bir durum eklemek,
+    arayuz duzeltmesi ugruna olcumun anlamini degistirmek olurdu.
+
+    belge_no None ise "hangi belge oldugu yazilmamis" demek; o zaman
+    numara ve tur tutuyorsa yeter.
+    """
+    belge_no, tur, no = anilan
+    return any(d[1] == tur and d[2] == no
+               and (belge_no is None or d[0] == belge_no)
+               for d in dusenler)
 
 
 def kisa_adlar():

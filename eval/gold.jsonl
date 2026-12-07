@@ -77,3 +77,9 @@
 {"soru": "bosanma sebepleri nelerdir", "beklenen": ["4721:madde:161"], "tur": "yazim_hatali"}
 {"soru": "Boşanmada tazminat ve nafaka nasıl düzenlenir?", "beklenen": ["4721:madde:174", "4721:madde:175", "4721:madde:176"], "tur": "cok_maddeli"}
 {"soru": "Aile hem Anayasa'da hem Medeni Kanun'da nasıl korunuyor?", "beklenen": ["2709:madde:41", "4721:madde:185"], "tur": "iki_belge"}
+{"soru": "boanma davsinda velayet kime veirlir", "beklenen": ["4721:madde:182", "4721:madde:336"], "tur": "cok_yazim_hatali"}
+{"soru": "evlenm yasi kactir kucuklar evlenebilr mi", "beklenen": ["4721:madde:124", "4721:madde:126"], "tur": "cok_yazim_hatali"}
+{"soru": "iskence yapilabilr mi insan haysiyetne dokunlamaz", "beklenen": ["2709:madde:17"], "tur": "cok_yazim_hatali"}
+{"soru": "isveren isciyi hagi hallerde derhall isten cikarabilr", "beklenen": ["4857:madde:25"], "tur": "cok_yazim_hatali"}
+{"soru": "mulkyet hakki anayasda hangi maddde", "beklenen": ["2709:madde:35"], "tur": "cok_yazim_hatali"}
+{"soru": "nafka odemek zorunlu mudr bosanmda", "beklenen": ["4721:madde:175"], "tur": "cok_yazim_hatali"}
