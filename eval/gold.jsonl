@@ -67,3 +67,13 @@
 {"soru": "Deneme süresi en fazla kaç ay olabilir?", "beklenen": ["4857:madde:15"], "tur": "belge_kanun"}
 {"soru": "Gece çalışması en fazla kaç saat sürülebilir?", "beklenen": ["4857:madde:69"], "tur": "belge_kanun"}
 {"soru": "Çalışma hakkı ve ödevi ile anayasal ilkeler ve iş kanunundaki karşılığı nedir?", "beklenen": ["2709:madde:49", "4857:madde:5"], "tur": "iki_belge"}
+{"soru": "Zina boşanma sebebi midir?", "beklenen": ["4721:madde:161"], "tur": "kolay"}
+{"soru": "Evlenme yaşı kaçtır?", "beklenen": ["4721:madde:124"], "tur": "kolay"}
+{"soru": "Boşanmada yoksulluğa düşecek taraf ne isteyebilir?", "beklenen": ["4721:madde:175"], "tur": "kavramsal"}
+{"soru": "Evlilik birliği temelinden sarsılırsa ne olur?", "beklenen": ["4721:madde:166"], "tur": "kavramsal"}
+{"soru": "Medeni Kanun'a göre kadın evlendikten sonra hangi soyadını taşır?", "beklenen": ["4721:madde:187"], "tur": "belge_kanun"}
+{"soru": "Nişanlanma Medeni Kanun'da nasıl düzenlenmiştir?", "beklenen": ["4721:madde:118"], "tur": "belge_kanun"}
+{"soru": "Medeni Kanun Madde 166 ne diyor?", "beklenen": ["4721:madde:166"], "tur": "madde_numarali"}
+{"soru": "bosanma sebepleri nelerdir", "beklenen": ["4721:madde:161"], "tur": "yazim_hatali"}
+{"soru": "Boşanmada tazminat ve nafaka nasıl düzenlenir?", "beklenen": ["4721:madde:174", "4721:madde:175", "4721:madde:176"], "tur": "cok_maddeli"}
+{"soru": "Aile hem Anayasa'da hem Medeni Kanun'da nasıl korunuyor?", "beklenen": ["2709:madde:41", "4721:madde:185"], "tur": "iki_belge"}
