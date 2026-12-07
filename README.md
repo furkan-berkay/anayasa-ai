@@ -69,6 +69,9 @@ Ekran sırasıyla: **mülga uyarısı → cevap → atıf kontrolü → kaynak k
 uv sync
 cp .env.ornek .env        # icine kendi API anahtarini yaz
 uv run python src/sor.py "Grev hakkı hangi maddede düzenlenir?"
+
+# Sadece tek bir kanunda ara
+uv run python src/sor.py --belge=medeni "Nafaka şartları nelerdir?"
 ```
 
 İlk çalıştırmada embedding modeli (`BAAI/bge-m3`, ~2.2 GB) iner. Sonrasında
@@ -92,6 +95,11 @@ uv run python src/embed.py  hepsi     # madde -> vektor
 ```
   soru
     │
+    ├─ belge filtresi ───── "sadece Medeni Kanun'da ara" (isteğe bağlı)
+    │
+    ├─ yazım düzeltme ───── bilinmeyen kelime, korpus dağarcığındaki en
+    │                       yakınına çevrilir (ilk harf tutmak şartıyla)
+    │
     ├─ sorgu yönlendirme ── soruda "Madde 19" geçiyorsa o madde doğrudan gelir
     │
     ├─ anlam araması ────── bge-m3 vektörleri, kosinüs benzerliği (ilk 4 koltuk)
@@ -99,9 +107,9 @@ uv run python src/embed.py  hepsi     # madde -> vektor
     ├─ kelime araması ───── BM25, tam ifadeler için (5. koltuk)
     │
     ├─ atıf takibi ──────── bulunan maddeler başka maddeye atıf yapıyorsa
-    │                       onlar da eklenir (koltuk almaz, en fazla 3)
+    │                       onlar da eklenir (koltuk almaz, en fazla 5)
     ▼
-  5-8 madde ──► dil modeli ──► cevap
+  5-10 madde ──► dil modeli ──► cevap
                                  │
                                  ├─ mülga uyarısı      (program basar)
                                  ├─ atıf doğrulaması   (program denetler)
@@ -258,7 +266,20 @@ seviyeli belge gelirse kod değil defter değişir.
 
 Üçüncü kanun (İş Kanunu, 137 madde) hiç gerileme yaratmadı. **Dördüncü
 (Medeni Kanun, 1.031 madde) yarattı:** ilk-5 oranı %98'den %96'ya düştü, iki
-Anayasa sorusu kayboldu. Ölçüldü, kabul edildi ve aşağıya yazıldı.
+Anayasa sorusu kayboldu.
+
+**Belge filtresi bunu çözdü.** Doğru belge seçildiğinde kaybolan soruların
+hepsi geri geliyor — sıfır zararla:
+
+| | filtresiz | filtreli |
+|---|---|---|
+| Listede bulundu | 70/73 | **73/73** |
+| 1. sırada | 59 | 61 |
+| MRR | 0.868 | **0.900** |
+
+Bu bir **tavan ölçümüdür**: her soruda kullanıcının doğru belgeyi seçtiği
+varsayılır. Gerçek kullanıcı seçmeyebilir. Tavan yine de değerli — düşük
+olsaydı zahmete değmezdi.
 
 ---
 
@@ -266,26 +287,31 @@ Anayasa sorusu kayboldu. Ölçüldü, kabul edildi ve aşağıya yazıldı.
 
 Dürüst olmak gerekirse, sistemin şu an yapamadıkları:
 
-1. **Belge belirsizliği — ve büyüyor.** `"Madde 19 ne diyor?"` — **dört belgede
-   de** 19. madde var. Sistem hepsinden birer tane getiriyor; kullanıcıya
-   *"hangisini kastettiniz?"* diye sormuyor. Ölçümde 2/69 → **4/79** soruya
-   çıktı. Belge sayısıyla doğru orantılı büyüyen tek açık.
-2. **Belge filtresi yok.** *"Sadece Medeni Kanun'da ara"* denemiyor. Dördüncü
-   kanun eklenince bunun bedeli ilk kez ölçüldü: iki Anayasa sorusu
-   (`"kırk yaşını doldurmuş"`, `"kabinede değişiklik"`) Medeni Kanun
-   maddelerinin altında kaldı. Koltuk sayısını 5'ten 7'ye çıkarmak denendi —
-   bağlam %44 büyüdü, iki sorudan sadece biri kurtuldu. Yanlış çözüm.
+1. **Belge belirsizliği — filtre seçilmezse duruyor.** `"Madde 19 ne diyor?"` —
+   **dört belgede de** 19. madde var. Kullanıcı belge seçmezse sistem
+   hepsinden birer tane getirir ve 5 koltuğun 4'ü dolar; *"hangisini
+   kastettiniz?"* diye sormaz. Belge seçilince sorun kalmıyor (1 koltuk),
+   ama seçmek kullanıcıya bağlı.
+2. **Yazım düzeltme hasarın yarısını kurtarıyor.** Bağımsız sınavda
+   (`eval/yazim_dayaniklilik.py`, makineyle üretilen hatalar, ayarların
+   seçilmediği 61 soru): yazım hatası 11 soruyu kaybettirdi, düzeltici
+   6'sını geri getirdi — **%55**. Gold set'in gösterdiğinden zayıf. Ayrıca
+   düzeltici bazen madde numarası yönlendirmesini bozabiliyor
+   (`"Maded 166"` → `"maddede 166"`).
 3. **Norm hiyerarşisi kullanılmıyor.** `belgeler.py`'de `ustunluk` alanı var
    (Anayasa 1, kanunlar 2) ama hiçbir kod onu okumuyor. *"Kanun Anayasa'ya
    aykırı olamaz"* kuralı sisteme girmedi.
 4. **Zaman boyutu yok.** *"2015'te bu madde ne diyordu?"* sorulamıyor.
    `degisiklik_notlari` alanı dolu ama kullanılmıyor.
-5. **Atıf sınırı (3) giderek daha sık doluyor.** İş Kanunu maddeleri birbirine
-   yoğun atıf yapıyor. Sınır sessizce kesmiyor, uyarı basıyor — ama arayüzde
-   o uyarı terminale gidiyor, kullanıcı görmüyor.
-6. **Atıf takibi bedelini zor karşılıyor.** Soru başına +892 karakter bağlam
-   maliyetiyle 115 doğrulanabilirlik açığından 10'unu kapatıyor (%6 isabet) ve
-   hiçbir soruyu kurtarmıyor. Ölçülmüş bir açık karar.
+5. **Atıf sınırı (5) nadiren de olsa hâlâ ısırabiliyor.** 85 soruluk ölçümde
+   hiç ısırmıyor — sınır 5'te doyuyor. Ama ölçüm kümesi dışında ısırabilir
+   (bir maddenin beşten fazla atfı varsa). Artık sessiz değil: arayüz hangi
+   maddenin gönderilemediğini yazar ve o madde cevapta anılırsa rozeti
+   turuncu olur — kırmızı değil, çünkü eksiklik modelde değil bizde.
+6. **Atıf takibi bedelini zor karşılıyor.** Soru başına +%17 bağlam
+   maliyetiyle doğrulanabilirlik açığını 98'den 97'ye indiriyor ve hiçbir
+   soruyu kurtarmıyor (eklediği 44 maddenin 3'ü beklenen maddeydi).
+   Soru bazında kazanıyor (38 → 31) — o yüzden duruyor, ama bedava değil.
 
 ---
 
