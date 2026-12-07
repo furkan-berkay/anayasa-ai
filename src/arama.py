@@ -26,7 +26,31 @@ RERANK_MODELI = "BAAI/bge-reranker-v2-m3"
 
 ANLAM_KOLTUGU = 4       # 5 sonuctan kaci anlam aramasindan gelsin
 TOPLAM_SONUC = 5
-EN_FAZLA_ATIF = 3       # bulunan maddelerin atif yaptigi en fazla kac madde eklensin
+# EN_FAZLA_ATIF: bulunan maddelerin atif yaptigi en fazla kac madde eklensin.
+#
+# 3 -> 5 (7 Aralik 2026). Sinir dolunca madde dusuyordu ve model, kaynak
+# metnini sadakatle aktarip dusen maddeyi aninca arayuzde "gonderilemedi,
+# denetlenemedi" rozeti cikiyordu. Yani sinir, kullaniciya gorunen bir
+# eksiklik uretiyordu.
+#
+# TARANDI (85 soru). Sinir 5'te DOYUYOR -- 6, 8 ve 12 birebir ayni sonucu
+# veriyor, yani 5 bu korpusta "hicbir atif dusmuyor" noktasi:
+#
+#   sinir   isirdi   dusen madde   acik madde   baglam (karakter)
+#       3   4 soru             8           87              4,505
+#       4   3 soru             3           83              4,598
+#       5        0             0           80              4,706   <-- secilen
+#       6        0             0           80              4,706
+#      12        0             0           80              4,706
+#
+# BEDEL +%4,5 baglam. Kiyas: koltuk sayisini 5'ten 7'ye cikarmak +%44
+# baglam karsiligi 1 soru kazandiriyordu ve REDDEDILMISTI. Buradaki takas
+# karsilastirilamayacak kadar iyi.
+#
+# 5 BU KORPUSUN SAYISI, evrensel degil: besinci bir belge gelirse en yogun
+# atif yapan maddesi siniri yeniden zorlayabilir. O zaman arayuzdeki uyari
+# bunu soyler (arama.DUSEN_ATIFLAR) -- sessizce kaybetmiyoruz.
+EN_FAZLA_ATIF = 5
 ATIF_KAYNAK_SAYISI = 3  # atiflari SADECE ilk kac sonuctan takip et (zayif sonuclardan degil)
 SORGU_YONLENDIRME = True  # sorguda madde numarasi varsa o maddeyi dogrudan getir
 
