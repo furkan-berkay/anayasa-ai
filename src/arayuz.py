@@ -41,10 +41,24 @@ motor = motoru_yukle()
 st.caption(f"{len(motor['kayitlar'])} madde · "
            + " · ".join(belgeler.kisa_adlar()))
 
+# BELGE FILTRESI. Olculdu (eval/ab_belge.py): dogru belge secildiginde
+# kalan uc arama basarisizliginin UCU BIRDEN kapaniyor, sifir zararla.
+# Varsayilan "Hepsi" -- kullanici bir sey secmek ZORUNDA degil, cunku
+# sistem zaten cogu zaman dogru belgeye gidiyor. Filtre bir garanti,
+# bir mecburiyet degil.
+HEPSI = "Hepsi"
+secenekler = [HEPSI] + [b["kisa_ad"] for b in belgeler.BELGELER.values()]
+secim = st.selectbox("Nerede aransın?", secenekler)
+# Kisa addan defter anahtarina don: ara() anahtari bekliyor.
+belge = next((a for a, b in belgeler.BELGELER.items()
+              if b["kisa_ad"] == secim), None)
+
 soru = st.text_input("Sorunuz:")
 
 if soru:
-    sonuclar = arama.ara(motor, soru)
+    sonuclar = arama.ara(motor, soru, belge=belge)
+    if belge:
+        st.caption(f"Yalnızca **{secim}** içinde arandı.")
 
     # ara(), atif sinirina takilip dusurdugu maddeleri DUSEN_ATIFLAR'a yazar.
     # Ayni bilgi print() ile de basiliyor ama Streamlit o ciktiyi yutuyor --

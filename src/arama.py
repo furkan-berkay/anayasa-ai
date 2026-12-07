@@ -26,7 +26,31 @@ RERANK_MODELI = "BAAI/bge-reranker-v2-m3"
 
 ANLAM_KOLTUGU = 4       # 5 sonuctan kaci anlam aramasindan gelsin
 TOPLAM_SONUC = 5
-EN_FAZLA_ATIF = 3       # bulunan maddelerin atif yaptigi en fazla kac madde eklensin
+# EN_FAZLA_ATIF: bulunan maddelerin atif yaptigi en fazla kac madde eklensin.
+#
+# 3 -> 5 (7 Aralik 2026). Sinir dolunca madde dusuyordu ve model, kaynak
+# metnini sadakatle aktarip dusen maddeyi aninca arayuzde "gonderilemedi,
+# denetlenemedi" rozeti cikiyordu. Yani sinir, kullaniciya gorunen bir
+# eksiklik uretiyordu.
+#
+# TARANDI (85 soru). Sinir 5'te DOYUYOR -- 6, 8 ve 12 birebir ayni sonucu
+# veriyor, yani 5 bu korpusta "hicbir atif dusmuyor" noktasi:
+#
+#   sinir   isirdi   dusen madde   acik madde   baglam (karakter)
+#       3   4 soru             8           87              4,505
+#       4   3 soru             3           83              4,598
+#       5        0             0           80              4,706   <-- secilen
+#       6        0             0           80              4,706
+#      12        0             0           80              4,706
+#
+# BEDEL +%4,5 baglam. Kiyas: koltuk sayisini 5'ten 7'ye cikarmak +%44
+# baglam karsiligi 1 soru kazandiriyordu ve REDDEDILMISTI. Buradaki takas
+# karsilastirilamayacak kadar iyi.
+#
+# 5 BU KORPUSUN SAYISI, evrensel degil: besinci bir belge gelirse en yogun
+# atif yapan maddesi siniri yeniden zorlayabilir. O zaman arayuzdeki uyari
+# bunu soyler (arama.DUSEN_ATIFLAR) -- sessizce kaybetmiyoruz.
+EN_FAZLA_ATIF = 5
 ATIF_KAYNAK_SAYISI = 3  # atiflari SADECE ilk kac sonuctan takip et (zayif sonuclardan degil)
 SORGU_YONLENDIRME = True  # sorguda madde numarasi varsa o maddeyi dogrudan getir
 
@@ -207,6 +231,9 @@ def yukle(reranker=False):
 
     return {
         "kayitlar": kayitlar,
+        # Belge filtresi icin: kayit i hangi belgeye ait. Bir kez kuruluyor,
+        # her sorguda 1410 kayit uzerinde dongu donmemek icin.
+        "belge_nolari": np.array([k["belge_no"] for k in kayitlar]),
         # Yazim duzeltmenin sozlugu. BM25'in gordugu kelimelerin AYNISI --
         # iki ayri dagarcik olsaydi sessizce ayrilirlardi.
         "kelime_dagarcigi": {k for liste in madde_kelimeleri for k in liste},
@@ -226,7 +253,7 @@ def ara(motor, soru, toplam=TOPLAM_SONUC, anlam_koltugu=ANLAM_KOLTUGU,
         en_fazla_atif=EN_FAZLA_ATIF, atif_kaynak_sayisi=ATIF_KAYNAK_SAYISI,
         yonlendir=SORGU_YONLENDIRME,
         yeniden_sirala=YENIDEN_SIRALAMA, aday_sayisi=ADAY_SAYISI,
-        yazim_duzelt=YAZIM_DUZELTME):
+        yazim_duzelt=YAZIM_DUZELTME, belge=None):
     """Soruya en uygun maddeleri bulur.
 
     Geriye bir liste dondurur; her eleman su alanlari tasir:
@@ -246,13 +273,36 @@ def ara(motor, soru, toplam=TOPLAM_SONUC, anlam_koltugu=ANLAM_KOLTUGU,
     if yazim_duzelt:
         soru = yazimi_duzelt(soru, motor["kelime_dagarcigi"])
 
+    # --- 0) BELGE FILTRESI ------------------------------------------
+    # "Sadece Medeni Kanun'da ara" demenin karsiligi.
+    #
+    # NEDEN SKORLARI MASKELIYORUZ, SONUCU DEGIL: asagida aday listesi ilk
+    # 20'ye kesiliyor. Eleme sonradan yapilsaydi, kucuk bir belge secildiginde
+    # (Basin Kanunu 44 madde) o belgeden HICBIR madde ilk 20'ye giremeyebilir
+    # ve filtre bos sonuc uretirdi. Maskeleme kesmeden once olmali.
+    #
+    # Anlam skoru -inf: argsort onlari en sona atar.
+    # Kelime skoru 0  : "hicbir kelime eslesmedi" demek, ve kodun baska
+    #   yerinde zaten "puan 0 ise koltuk verme" kurali var -- ayni dili
+    #   konusuyoruz, yeni bir ozel durum uretmiyoruz.
+    # DIKKAT: adi "belge_no" OLAMAZ -- asagidaki yonlendirme dongusu o adi
+    # dongu degiskeni olarak kullaniyor ve bu degeri golgeliyor. Projede
+    # ayni sinif hata iki kez yasandi (bkz. testler/olcum_testi.py).
+    secili_belge_no = belgeler.BELGELER[belge]["belge_no"] if belge else None
+
     # --- 1) Anlam aramasi -------------------------------------------
     soru_vektoru = motor["model"].encode(soru, normalize_embeddings=True)
     anlam_skoru = motor["vektorler"] @ soru_vektoru
-    anlam_sirasi = list(np.argsort(anlam_skoru)[::-1][:20])
 
     # --- 2) Kelime aramasi ------------------------------------------
     kelime_skoru = motor["bm25"].get_scores(kelimele(soru))
+
+    if secili_belge_no is not None:
+        disarida = motor["belge_nolari"] != secili_belge_no
+        anlam_skoru = np.where(disarida, -np.inf, anlam_skoru)
+        kelime_skoru = np.where(disarida, 0.0, kelime_skoru)
+
+    anlam_sirasi = list(np.argsort(anlam_skoru)[::-1][:20])
     kelime_sirasi = list(np.argsort(kelime_skoru)[::-1][:20])
 
     # --- 2b) YENIDEN SIRALAMA (varsa) -------------------------------
@@ -306,6 +356,12 @@ def ara(motor, soru, toplam=TOPLAM_SONUC, anlam_koltugu=ANLAM_KOLTUGU,
     for belge_no, tur, no in sorted(istenen, key=lambda x: (x[0] or "", x[1], x[2])):
         if belge_no is not None:
             adaylar = [(belge_no, tur, no)]
+        elif belge:
+            # BELGE FILTRESI YONLENDIRMEYE DE UYGULANIR. "Madde 19 ne diyor?"
+            # sorusu normalde dort belgeden dordunu birden getiriyor ve 5
+            # koltugun 4'unu yiyor. Kullanici belgeyi sectiyse belirsizlik
+            # zaten cozulmustur -- sormaya gerek yok.
+            adaylar = [(secili_belge_no, tur, no)]
         else:
             # Sorgu hangi belgeyi kastettigini SOYLEMEMIS ("Madde 19").
             # Her belgeden birini getiriyoruz. Tek belge varken bu soru hic
