@@ -107,7 +107,19 @@ for model_adi in modeller:
         # KIMLIK UCLU. Burada (tur, madde_no) ikilisi yaziliyordu; kimlik
         # ucluye ciktiginda guncellenmemisti. puanlama.py uc parca bekledigi
         # icin bu betik, 69 sorunun tamamini sorduktan SONRA cokuyordu.
-        gonderilen = {belgeler.kimlik(k) for k in kaynaklar}
+        # SIRA KORUNUR. Burada set vardi ve asagida sorted() ile yaziliyordu;
+        # ikisi birlikte KOLTUK SIRASINI yok ediyordu. Kayda bakan biri
+        # "hangi madde 1. koltuktaydi, hangisi 5."yi okuyamiyordu -- oysa
+        # bu projenin en cok sordugu sorulardan biri tam olarak bu.
+        # Puanlama bunu zaten kume olarak okuyor (eval/puanlama.py), yani
+        # sirayi korumak hicbir olcumu degistirmez; sadece bilgi ekler.
+        gorulen = set()
+        gonderilen = []
+        for k in kaynaklar:
+            kmlk = belgeler.kimlik(k)
+            if kmlk not in gorulen:
+                gorulen.add(kmlk)
+                gonderilen.append(kmlk)
         # Kaynak bicimleme de src/cevap.py icinde -- atif sebebi burada eksikti.
         mesaj = cevap.kullanici_mesaji(sonuclar, soru["soru"])
 
@@ -130,7 +142,7 @@ for model_adi in modeller:
             "soru": soru["soru"],
             "tur": soru["tur"],
             "beklenen": soru["beklenen"],
-            "gonderilen": sorted(belgeler.kimlik_metni(k) for k in gonderilen),
+            "gonderilen": [belgeler.kimlik_metni(k) for k in gonderilen],
             "cevap": cevap_metni,
             # PROVENANS: bu cevabi hangi sistem uretti?
             "model": model_adi,

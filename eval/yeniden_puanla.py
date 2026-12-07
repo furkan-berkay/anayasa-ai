@@ -83,7 +83,13 @@ for yol in yollar:
     gold = provenans_yaz(kayitlar)
     gorulen_goldlar.append((yol, gold["ozet"] if gold else None))
     print()
-    puanlama.rapor(puanlama.topla(kayitlar, madde_metinleri))
+    # ESKI BICIMLI DOSYA BUTUN KOSUYU COKERTMESIN. Birden fazla dosya
+    # verildiginde biri eski bicimliyse digerleri de puanlanamiyordu;
+    # ustelik cikti ciplak bir yigin dokumuydu. Tek dosyayi atla, devam et.
+    try:
+        puanlama.rapor(puanlama.topla(kayitlar, madde_metinleri))
+    except ValueError as hata:
+        print(f"!! {yol} PUANLANAMADI\n   {hata}")
 
 # DOSYALAR ARASI KARSILASTIRMA GECERLI MI?
 # Iki dosyanin sayilarini yan yana koymak, ayni sorular uzerinde olculmus
