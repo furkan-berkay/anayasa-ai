@@ -47,10 +47,20 @@ def yazdir_sarmali(metin, girinti="    "):
 # --- Argumanlari coz --------------------------------------------------
 argumanlar = sys.argv[1:]
 hizli_mod = "--hizli" in argumanlar       # her calistirmada degisebilen secim
+
+# BELGE FILTRESI. Arayuzde acilir liste var; burada bayrak. Ikisi de
+# arama.ara(belge=...) cagiriyor -- iki on yuzun ayrismamasi icin.
+belge = next((a.split("=", 1)[1] for a in argumanlar
+              if a.startswith("--belge=")), None)
+if belge and belge not in belgeler.BELGELER:
+    raise SystemExit(f"Bilinmeyen belge: {belge}\n"
+                     f"Secenekler: {', '.join(belgeler.BELGELER)}")
+
 soru = " ".join(a for a in argumanlar if not a.startswith("--")).strip()
 if not soru:
     raise SystemExit(
-        'Kullanim: uv run python src/sor.py [--hizli] "soru"\n'
+        'Kullanim: uv run python src/sor.py [--hizli] [--belge=ANAHTAR] "soru"\n'
+        f'  --belge secenekleri: {", ".join(belgeler.BELGELER)}\n'
         'Lokal mi bulut mu calisacagi .env dosyasindaki LLM_MODU satirinda yazar.'
     )
 
@@ -68,7 +78,7 @@ print(f"\nYapay zeka: {LLM_MODELI}   @   {ADRES}")
 
 # --- 1) Soruya en yakin maddeleri bul --------------------------------
 # Melez arama: anlam aramasinin ilk 4'u + kelime aramasindan 1 koltuk.
-sonuclar = arama.ara(motor, soru, toplam=KAC_KAYNAK)
+sonuclar = arama.ara(motor, soru, toplam=KAC_KAYNAK, belge=belge)
 kaynaklar = [sonuc["kayit"] for sonuc in sonuclar]
 
 print(f"\n{'#' * EKRAN_GENISLIGI}")
