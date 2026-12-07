@@ -24,4 +24,4 @@ arsiv/
 # Her kosu yeni bir dosya uretir. Depoda yalnizca README'deki sayilari
 # ureten kosu duruyor; gerisi lokal.
 eval/cevaplar_*.jsonl
-!eval/cevaplar_gpt-6.1-terra_20261207-1120.jsonl
+!eval/cevaplar_gpt-6.1-terra_20261207-1414.jsonl

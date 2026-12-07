@@ -121,28 +121,33 @@ başlıkta geçiyor.
 
 ## Ölçülmüş sonuçlar
 
-79 soruluk gold set (`eval/gold.jsonl`), 4 belge, 1.410 madde.
+85 soruluk gold set (`eval/gold.jsonl`), 4 belge, 1.410 madde.
 
 **Arama** — bedava ve anlık, `uv run python eval/arama_puani.py`
 
 | Ölçü | Sonuç |
 |---|---|
-| Doğru madde ilk 5'te | **70/73 · %96** |
-| Doğru madde ilk 3'te | 66/73 · %90 |
-| Doğru madde 1. sırada | 58/73 · %79 |
-| Sıra puanı (MRR) | 0.857 |
-| Bağlam: ortalama karakter | 4.342 (en fazla 13.094) |
+| Doğru madde ilk 5'te | **76/79 · %96** |
+| Doğru madde ilk 3'te | 73/79 · %92 |
+| Doğru madde 1. sırada | 65/79 · %82 |
+| Sıra puanı (MRR) | 0.878 |
+| Bağlam: ortalama karakter | 4.505 (en fazla 14.024) |
+
+Gold set'e 6 *"çok yazım hatalı"* soru eklendikten (79 → 85) ve yazım
+düzeltme açıldıktan sonraki durum.
 
 **Cevap** — `uv run python eval/cevap_puani.py` (~4 sent, ~4 dk)
 
 | Ölçü | Sonuç |
 |---|---|
-| Doğru atıf | **68/70 · %97** |
-| **Uydurma (kaynaksız) atıf** | **0/79** |
+| Doğru atıf | **74/76 · %97** |
+| **Uydurma (kaynaksız) atıf** | **0/85** |
 | "Bilmiyorum" dürüstlüğü | 6/6 |
 | Mülga uyarısı | 5/5 |
-| Belge adı yazılmamış | 4/79 — hepsi *belirsiz soru* |
-| Aktarılmış atıf | 2/79 — kaynak metninde geçen ama gönderilmemiş madde |
+| Belge adı yazılmamış | 5/85 — hepsi *belirsiz soru* |
+| Aktarılmış atıf | 3/85 — kaynak metninde geçen ama gönderilmemiş madde |
+
+`gpt-6.1-terra`, 85 soru, 347 sn, 154.775 giden / 13.632 gelen token.
 
 Model `gpt-6.1-terra`, 79 soru 344 sn, 140.166 giden / 11.909 gelen token.
 
@@ -173,6 +178,7 @@ Bu projede hiçbir şey "daha iyi olur" diye eklenmedi; her karar ölçüldü.
 | Karar | Gerekçe (ölçülmüş) |
 |---|---|
 | **Vektör veritabanı yok, numpy var** | 379 satırda numpy araması **0,0045 ms**; soruyu vektöre çevirmek ~70 ms. LanceDB kurulup denendi: 8,8 ms — yani darboğaz olmayan yeri yüzlerce kat yavaşlatıyordu. |
+| **Yazım düzeltme korpus dağarcığıyla + önek kuralı** | Sadece benzerlik eşiğiyle çalıştırınca 85 sorunun 39'unu değiştirdi ve çoğu saçmaydı (`evime → çevirme`). Yazım hatası kelimenin başını nadiren bozar; ilk harf tutmuyorsa düzeltme reddediliyor. Ölçüldü: bulunan 73 → 76, 1. sıra 60 → 65, bedeli 3-16 ms. |
 | **Melez arama "koltuk ayırma", skor karıştırma değil** | RRF ile karıştırmak ilk-5'i yükseltti ama sıra puanını 0,874 → 0,814 düşürdü. Bunun yerine 5 sonucun 4'ü anlam aramasından sırası bozulmadan, 5. koltuk kelime aramasından. |
 | **Skor eşiğiyle "bilmiyorum" fikri elendi** | Cevabı olan soruların ortalama skoru 0,623, olmayanların 0,516 — ama aralıklar örtüşüyor. 5 cevapsız soruyu elemek için konması gereken eşik, cevabı olan 10 soruyu da elerdi. |
 | **Mülga uyarısı ve atıf kontrolü kodda, promptta değil** | Sistem talimatında büyük harfle "MUTLAKA söyle" yazmasına rağmen bir model mülga uyarısını atladı. Prompt niyet beyan eder, kod garanti verir. |
