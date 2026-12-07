@@ -20,6 +20,22 @@ FONT_KALIN        = "TimesNewRomanPS-BoldMT"
 FONT_ITALIK       = "TimesNewRomanPS-ItalicMT"
 FONT_KALIN_ITALIK = "TimesNewRomanPS-BoldItalicMT"
 
+# HIYERARSI SEVIYELERI -- (ANAHTAR KELIME, kayit alani), genisten dara dogru.
+#
+# NEDEN VERI, NEDEN KOD DEGIL: okuyucu once iki seviyeyi KODA GOMULU biliyordu
+# (metin.endswith("KISIM") / endswith("BÖLÜM")). Medeni Kanun'da dort seviye
+# var -- KITAP 4, KISIM 10, BOLUM 27, AYIRIM 61 -- ve tanimadigi 65 kalin satir
+# madde basligi sanilirdi. Seviyeler profile tasindi; besinci bir seviyeli
+# belge gelirse kod degil defter degisir.
+SEVIYE_KISIM_BOLUM = (("KISIM", "kisim"), ("BÖLÜM", "bolum"))
+SEVIYE_DORT = (("KİTAP", "kitap"), ("KISIM", "kisim"),
+               ("BÖLÜM", "bolum"), ("AYIRIM", "ayirim"))
+
+# HER KAYITTA BUTUN ALANLAR BULUNUR, kullanilmayan bos string. Sebep:
+# arama.yukle() butun belgeleri TEK listeye yigiyor; sema belgeden belgeye
+# degisirse okuyan kod her alan icin .get() yazmak zorunda kalir.
+HIYERARSI_ALANLARI = ("kitap", "kisim", "bolum", "ayirim")
+
 BELGELER = {
     "anayasa": {
         "kisa_ad": "Anayasa",              # kaynak etiketinde gorunen ad
@@ -34,7 +50,7 @@ BELGELER = {
             "baslik_fontu": FONT_ITALIK,    # kenar basliklari italik
             "bolum_adi_fontu": FONT_KALIN_ITALIK,   # "Kisinin Haklari ve Odevleri"
             "baslik_numarali": True,        # "I. Devletin sekli", "A. Basin..."
-            "hiyerarsi": True,              # KISIM / BOLUM var
+            "seviyeler": SEVIYE_KISIM_BOLUM,
             "kesme_isaretleri": ("İŞLENEMEYEN HÜKÜMLER",),
         },
         "beklenen": {"toplam": 198, "normal": 177, "gecici": 21, "mulga": 25},
@@ -56,7 +72,7 @@ BELGELER = {
             "bolum_adi_fontu": None,        # hiyerarsi yok, kullanilmiyor
             # Basliklar duz kelime: "Amaç ve kapsam", "Tanımlar".
             "baslik_numarali": False,
-            "hiyerarsi": False,             # bu kanunda KISIM/BOLUM yok
+            "seviyeler": (),                # bu kanunda hiyerarsi YOK
             # mevzuat.gov.tr kanun PDF'lerinin sonundaki degisiklik tablosu.
             "kesme_isaretleri": ("EK VE DEĞİŞİKLİK GETİREN MEVZUATIN",),
         },
@@ -88,7 +104,7 @@ BELGELER = {
             # bolumun adidir; ondan sonrakiler madde basligidir.
             "bolum_adi_fontu": FONT_KALIN,
             "baslik_numarali": False,       # "Amaç ve kapsam", "Tanımlar"
-            "hiyerarsi": True,              # 9 BOLUM var, KISIM yok
+            "seviyeler": SEVIYE_KISIM_BOLUM,   # 9 BOLUM var, KISIM yok
             "kesme_isaretleri": ("EK VE DEĞİŞİKLİK GETİREN MEVZUATIN",),
         },
         # IKI BAGIMSIZ KAYNAKTAN dogrulandi:
@@ -96,6 +112,37 @@ BELGELER = {
         #   (b) PDF sonundaki degisiklik tablosu (Ek Madde 1-3, Gecici ...12)
         # normal 1-122 (eksik yok), ek 1-3, gecici 1-12.
         "beklenen": {"toplam": 137, "normal": 122, "ek": 3, "gecici": 12},
+    },
+    "medeni": {
+        "kisa_ad": "Medeni Kanun",
+        "belge_turu": "kanun",
+        "belge_no": "4721",
+        "belge_adi": "Türk Medeni Kanunu",
+        "ustunluk": 2,                      # Anayasa'nin ALTINDA
+        "pdf": "data/raw/medeni_kanun.pdf",
+        "chunk": "data/processed/medeni_chunks.jsonl",
+        "vektor": "data/processed/medeni_embeddings.npy",
+        "profil": {
+            # DORDUNCU BICIM. Olculdu (11.5 punto ustu satir parcasi):
+            #   duz 4887, kalin 2712, italik 4
+            # Kalin sayisi digerlerinin kat kat ustunde cunku hiyerarsi DORT
+            # seviyeli: her seviye satiri + her seviye ADI + her madde basligi.
+            "baslik_fontu": FONT_KALIN,
+            # Seviye adi ile madde basligi AYNI fontta (Is Kanunu gibi).
+            # Ayirt eden sey SIRA: "... KITAP/KISIM/BOLUM/AYIRIM" satirindan
+            # hemen sonraki kalin satir o seviyenin adidir.
+            "bolum_adi_fontu": FONT_KALIN,
+            # Basliklar numarali: "A. Bosanma sebepleri", "I. Zina" (Anayasa gibi)
+            "baslik_numarali": True,
+            "seviyeler": SEVIYE_DORT,
+            # TMK'da tablodan ONCE "ISLENEMEYEN HUKUMLER" bolumu var; ilk
+            # eslesen isarette kesiliyor, bu yuzden ikisi de listede.
+            "kesme_isaretleri": ("İŞLENEMEYEN HÜKÜMLER",
+                                 "EK VE DEĞİŞİKLİK GETİREN MEVZUATIN"),
+        },
+        # PDF metnindeki madde baslangiclarindan sayildi: normal 1-1030, hic
+        # bosluk yok; Ek Madde yok; Gecici Madde 1 tane.
+        "beklenen": {"toplam": 1031, "normal": 1030, "ek": 0, "gecici": 1},
     },
 }
 

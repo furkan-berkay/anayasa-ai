@@ -53,7 +53,24 @@ NOT_DESENI   = re.compile(r"\((?:Değişik|Mülga|Ek)[^)]*\)")
 
 # YENI: gercek kenar basliklari roma rakami / harf / sayi + noktalama ile baslar.
 #       Ornek: "I. Devletin sekli", "A. Basin hurriyeti", "XII. Sanatin..."
-BASLIK_BASI_DESENI = re.compile(r"^(?:[IVXLCDM]+|[A-ZÇĞİÖŞÜ]|\d+)\s*[.\-–)]")
+# Medeni Kanun DORT kademeli numaralandirma kullaniyor: A. -> I. -> 1. -> a.
+# Kucuk harf kademesi onceden tanınmıyordu ve 103 madde (%10) basliksiz
+# kaliyordu ("b. Evlenme", "c. Ergin kilinma"). Govde satirlari KALIN olmadigi
+# icin bu dala hic girmez; eklemek diger belgeleri etkilemiyor (olculdu).
+BASLIK_BASI_DESENI = re.compile(
+    r"^(?:[IVXLCDM]+|[A-ZÇĞİÖŞÜ]|[a-zçğıöşü]|\d+)\s*[.\-–)]")
+
+def seviye_bul(metin):
+    """Satir bir hiyerarsi basligi mi? Oyleyse profildeki SIRASINI dondurur.
+
+    Sira onemli: genisten dara dogru dizili oldugu icin, bir seviye
+    yakalandiginda ondan SONRAKI butun seviyeler temizlenebiliyor.
+    """
+    for sira, (kelime, _) in enumerate(PROFIL["seviyeler"]):
+        if metin.endswith(kelime):
+            return sira
+    return None
+
 
 def parantez_acik(metin):
     """Metinde kapanmamis parantez var mi?
@@ -94,9 +111,11 @@ if not kesildi:
 # --- 3) Durum makinesi: her satiri siniflandir -----------------------
 maddeler = []
 acik_madde = None
-kisim = kisim_adi = ""
-bolum = bolum_adi = ""
-bekleyen_ad = None
+# Seviye basliklari ve adlari. Alanlar belgeler.HIYERARSI_ALANLARI'ndan gelir;
+# bir belge sadece bir kismini kullanir, gerisi bos kalir.
+seviye = {alan: "" for alan in belgeler.HIYERARSI_ALANLARI}
+seviye_adi = {alan: "" for alan in belgeler.HIYERARSI_ALANLARI}
+bekleyen_ad = None             # hangi seviyenin ADI bekleniyor
 baslik_satirlari = []
 reddedilen_baslik = 0          # YENI: kac satir baslik olmaktan reddedildi
 
@@ -112,33 +131,31 @@ for metin, font in satirlar:
             "tur": TUR_ADLARI[eslesme.group(1)],
             "madde_no": int(eslesme.group(2)),
             "madde_basligi": " ".join(baslik_satirlari),
-            "kisim": kisim,
-            "kisim_adi": kisim_adi,
-            "bolum": bolum,
-            "bolum_adi": bolum_adi,
+            **{a: seviye[a] for a in belgeler.HIYERARSI_ALANLARI},
+            **{f"{a}_adi": seviye_adi[a] for a in belgeler.HIYERARSI_ALANLARI},
             "govde": [eslesme.group(3)] if eslesme.group(3) else [],
         }
         baslik_satirlari = []
 
-    elif PROFIL["hiyerarsi"] and metin.endswith("KISIM"):
-        kisim, bekleyen_ad = metin, "kisim"
-        bolum = bolum_adi = ""
+    elif PROFIL["seviyeler"] and seviye_bul(metin) is not None:
+        sira = seviye_bul(metin)
+        _, alan = PROFIL["seviyeler"][sira]
+        seviye[alan], seviye_adi[alan] = metin, ""
+        # DAHA DAR SEVIYELER TEMIZLENIR: yeni bir KISIM, onceki BOLUM ve
+        # AYIRIM'i gecersiz kilar. Temizlenmezse bir sonraki kismin ilk
+        # maddeleri onceki kismin bolum adini tasir -- sessiz, yanlis veri.
+        for _, dar in PROFIL["seviyeler"][sira + 1:]:
+            seviye[dar] = seviye_adi[dar] = ""
+        bekleyen_ad = alan
         baslik_satirlari = []
 
-    elif PROFIL["hiyerarsi"] and metin.endswith("BÖLÜM"):
-        bolum, bekleyen_ad = metin, "bolum"
-        baslik_satirlari = []
-
-    elif (PROFIL["hiyerarsi"] and font == PROFIL["bolum_adi_fontu"]
+    elif (PROFIL["seviyeler"] and font == PROFIL["bolum_adi_fontu"]
           and bekleyen_ad is not None):
         # Bolum adi. Is Kanunu'nda bu font madde basligiyla AYNI (kalin);
         # ayirt eden sey bekleyen_ad -- yani hemen once bir "... BOLUM"
         # satiri gormus olmamiz. Bu daldan sonra bekleyen_ad None olur,
         # sonraki kalin satirlar madde basligi sayilir.
-        if bekleyen_ad == "kisim":
-            kisim_adi = metin
-        else:
-            bolum_adi = metin
+        seviye_adi[bekleyen_ad] = metin
         bekleyen_ad = None
 
     elif font == PROFIL["baslik_fontu"] and PROFIL["baslik_numarali"]:
@@ -211,7 +228,8 @@ for madde in maddeler:
     # sabit " > " yazilsa embed_metni " > Basın Kanunu Madde 1 ..." diye
     # baslardi ve o iki karakter 44 maddenin HER vektorune girerdi.
     # Anlami olmayan her karakter gurultudur.
-    parcalar = [x for x in (madde["kisim_adi"], madde["bolum_adi"]) if x]
+    parcalar = [madde[f"{a}_adi"] for a in belgeler.HIYERARSI_ALANLARI
+                if madde[f"{a}_adi"]]
     parcalar.append(f"{madde['kaynak']} — {madde['madde_basligi']}".strip(" —"))
     madde["embed_metni"] = " > ".join(parcalar) + f"\n\n{madde['metin']}"
 
